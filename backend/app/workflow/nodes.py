@@ -18,10 +18,11 @@ def receive_incident (state:dict)-> dict:
             "errors":["Incident ID is missing"]
         }
 
+    existing_evidences = state.get("evidences")
     return{
         "incident_id":incident_id,
         "incident":incident,
-        "evidences":[],
+        "evidences":existing_evidences if isinstance(existing_evidences, list) else [],
         "status":"received",
         "errors":[]
     }
@@ -164,4 +165,85 @@ def mark_ready(state: dict)->dict:
         "status":"READY",
         "completed_at":completed_at,
         "errors":[]
+    }
+
+
+# NODE 5: Generate Context Summary (independent of RAG / chunks)
+from app.context_summary import run_context_summary_from_state
+
+
+def generate_context_summary(state: dict) -> dict:
+    if state.get("status") == "failed":
+        return {
+            "status": "failed",
+            "errors": state.get("errors", ["Previous node failed"]),
+        }
+
+    if state.get("status") != "READY":
+        return {
+            "status": "failed",
+            "errors": ["Cannot generate context summary: investigation is not READY"],
+        }
+
+    incident = state.get("incident")
+    if not isinstance(incident, dict) or not incident:
+        return {
+            "status": "failed",
+            "errors": ["Cannot generate context summary: incident data is missing"],
+        }
+
+    evidences = state.get("evidences", [])
+    try:
+        summary = run_context_summary_from_state(
+            incident=incident,
+            evidences=evidences if isinstance(evidences, list) else [],
+        )
+    except Exception as exc:
+        return {
+            "status": "failed",
+            "errors": [f"Context summary generation failed: {exc}"],
+        }
+
+    return {
+        "context_summary": summary,
+        "errors": [],
+    }
+
+
+# NODE 6: Orchestrate Tasks (consumes ONLY context_summary; )
+def orchestrate_tasks(state: dict) -> dict:
+    if state.get("status") == "failed":
+        return {
+            "status": "failed",
+            "errors": state.get("errors", ["Previous node failed"]),
+        }
+
+    context_summary = state.get("context_summary")
+    if not isinstance(context_summary, dict) or not context_summary:
+        return {
+            "status": "failed",
+            "errors": ["Cannot orchestrate tasks: context_summary is missing"],
+        }
+
+    try:
+        from app.orchestrator import run_orchestrator_pipeline  # type: ignore[attr-defined]
+    except ImportError:
+        return {
+            "orchestrator_plan": None,
+            "orchestration_status": "PENDING_IMPLEMENTATION",
+            "errors": [],
+        }
+
+    try:
+        plan = run_orchestrator_pipeline(context_summary)
+    except Exception as exc:
+        return {
+            "status": "failed",
+            "errors": [f"Orchestration planning failed: {exc}"],
+        }
+
+    return {
+        "orchestrator_plan": plan,
+        "orchestration_status": plan.get("orchestration_status", "SCHEDULED"),
+        "errors": [],
     }

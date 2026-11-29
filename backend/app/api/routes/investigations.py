@@ -129,6 +129,7 @@ def get_investigation_state(
                     "incident_id": str(incident.incident_id),
                     "thread_id": thread_id,
                     "status": saved_state.get("status", incident.status),
+                    "orchestration_status": saved_state.get("orchestration_status"),
                     "evidence_count": len(saved_state.get("evidences", [])),
                     "errors": saved_state.get("errors", []),
                     "checkpoint_id": checkpoint_tuple.config.get(
@@ -154,6 +155,7 @@ def get_investigation_state(
         "incident_id": str(incident.incident_id),
         "thread_id": thread_id,
         "status": incident.status,
+        "orchestration_status": None,
         "evidence_count": len(evidences),
         "errors": [],
         "checkpoint_id": None,
@@ -161,4 +163,85 @@ def get_investigation_state(
         "source": None,
         "checkpointer_active": checkpointer is not None,
         "state_snapshot": None,
+    }
+
+
+@router.get(
+    "/{incident_id}/orchestration",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve or generate Context Summary and Orchestrator Plan for an incident",
+)
+def get_orchestration_plan(
+    incident_id: UUID,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    from app.context_summary import run_context_summary_from_state
+
+    incident = repositories.get_incident(db, incident_id)
+    if not incident:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident '{incident_id}' not found",
+        )
+
+    thread_id = _thread_id(incident_id)
+    checkpointer = get_checkpointer()
+
+    if checkpointer is not None:
+        try:
+            checkpoint_tuple = checkpointer.get_tuple({"configurable": {"thread_id": thread_id}})
+            if checkpoint_tuple is not None:
+                saved_state = checkpoint_tuple.checkpoint.get("channel_values", {})
+                if saved_state.get("context_summary") and saved_state.get("orchestrator_plan"):
+                    return {
+                        "incident_id": str(incident.incident_id),
+                        "thread_id": thread_id,
+                        "source": "checkpoint",
+                        "context_summary": saved_state["context_summary"],
+                        "orchestrator_plan": saved_state["orchestrator_plan"],
+                    }
+        except Exception:
+            pass
+
+    evidences = repositories.list_evidence_for_incident(db, incident_id)
+    incident_dict = {
+        "incident_id": str(incident.incident_id),
+        "title": incident.title,
+        "original_text": incident.original_text,
+        "affected_service": incident.affected_service,
+        "severity": incident.severity,
+        "status": incident.status,
+        "started_at": incident.started_at.isoformat() if incident.started_at else None,
+        "ended_at": incident.ended_at.isoformat() if incident.ended_at else None,
+    }
+    ev_dicts = [
+        {
+            "evidence_id": str(ev.evidence_id),
+            "incident_id": str(ev.incident_id),
+            "evidence_type": ev.evidence_type,
+            "source_type": ev.source_type,
+            "source_name": ev.source_name,
+            "source_record_id": ev.source_record_id,
+            "event_time": ev.event_time.isoformat() if ev.event_time else None,
+            "excerpt": ev.excerpt,
+            "original_ref": ev.original_ref,
+            "payload": ev.payload,
+        }
+        for ev in evidences
+    ]
+
+    summary = run_context_summary_from_state(incident=incident_dict, evidences=ev_dicts)
+    try:
+        from app.orchestrator import run_orchestrator_pipeline  # type: ignore[attr-defined]
+        plan = run_orchestrator_pipeline(summary)
+    except ImportError:
+        plan = None
+
+    return {
+        "incident_id": str(incident.incident_id),
+        "thread_id": thread_id,
+        "source": "computed",
+        "context_summary": summary,
+        "orchestrator_plan": plan,
     }

@@ -7,6 +7,8 @@ from app.workflow.nodes import (
     validate_incident,
     prepare_investigation,
     mark_ready,
+    generate_context_summary,
+    orchestrate_tasks,
 )
 
 
@@ -26,6 +28,8 @@ def build_investigation_graph(checkpointer=None):
     graph.add_node("validate_incident", validate_incident)
     graph.add_node("prepare_investigation", prepare_investigation)
     graph.add_node("mark_ready", mark_ready)
+    graph.add_node("generate_context_summary", generate_context_summary)
+    graph.add_node("orchestrate_tasks", orchestrate_tasks)
 
     graph.set_entry_point("receive_incident")
 
@@ -47,6 +51,18 @@ def build_investigation_graph(checkpointer=None):
         {"mark_ready": "mark_ready", END: END},
     )
 
-    graph.add_edge("mark_ready", END)
+    graph.add_conditional_edges(
+        "mark_ready",
+        lambda state: "generate_context_summary" if state.get("status") != "failed" else END,
+        {"generate_context_summary": "generate_context_summary", END: END},
+    )
+
+    graph.add_conditional_edges(
+        "generate_context_summary",
+        lambda state: "orchestrate_tasks" if state.get("status") != "failed" else END,
+        {"orchestrate_tasks": "orchestrate_tasks", END: END},
+    )
+
+    graph.add_edge("orchestrate_tasks", END)
 
     return graph.compile(checkpointer=checkpointer)

@@ -9,3 +9,6 @@ class InvestigationState(TypedDict, total=False):
     status: str
     errors: list[str]
     completed_at: str
+    context_summary: Dict[str, Any]
+    orchestrator_plan: Dict[str, Any]
+    orchestration_status: str
