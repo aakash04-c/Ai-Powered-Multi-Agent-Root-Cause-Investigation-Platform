@@ -1,15 +1,17 @@
-from typing import Optional
-
-from langgraph.graph import StateGraph, END
-from app.workflow.state import InvestigationState
+from langgraph.graph import END, StateGraph
 from app.workflow.nodes import (
-    receive_incident,
-    validate_incident,
-    prepare_investigation,
-    mark_ready,
+    dispatch_tasks,
     generate_context_summary,
+    hypothesis_agent_execution,
+    mark_ready,
+    merge_findings,
     orchestrate_tasks,
+    prepare_investigation,
+    receive_incident,
+    route_batch_to_agents,
+    validate_incident,
 )
+from app.workflow.state import InvestigationState
 
 
 def build_investigation_graph(checkpointer=None):
@@ -30,6 +32,9 @@ def build_investigation_graph(checkpointer=None):
     graph.add_node("mark_ready", mark_ready)
     graph.add_node("generate_context_summary", generate_context_summary)
     graph.add_node("orchestrate_tasks", orchestrate_tasks)
+    graph.add_node("dispatch_tasks", dispatch_tasks)
+    graph.add_node("hypothesis_agent_execution", hypothesis_agent_execution)
+    graph.add_node("merge_findings", merge_findings)
 
     graph.set_entry_point("receive_incident")
 
@@ -63,6 +68,24 @@ def build_investigation_graph(checkpointer=None):
         {"orchestrate_tasks": "orchestrate_tasks", END: END},
     )
 
-    graph.add_edge("orchestrate_tasks", END)
+    graph.add_conditional_edges(
+        "orchestrate_tasks",
+        lambda state: "dispatch_tasks" if state.get("pending_tasks") else END,
+        {"dispatch_tasks": "dispatch_tasks", END: END},
+    )
+
+    graph.add_conditional_edges(
+        "dispatch_tasks",
+        route_batch_to_agents,
+        ["hypothesis_agent_execution", END],
+    )
+
+    graph.add_edge("hypothesis_agent_execution", "merge_findings")
+
+    graph.add_conditional_edges(
+        "merge_findings",
+        lambda state: "dispatch_tasks" if state.get("pending_tasks") else END,
+        {"dispatch_tasks": "dispatch_tasks", END: END},
+    )
 
     return graph.compile(checkpointer=checkpointer)

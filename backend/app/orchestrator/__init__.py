@@ -1,15 +1,39 @@
-"""Orchestrator output contracts (`schemas.py`)."""
+"""Orchestrator Agent package exports."""
 
+from .agent import (
+    OrchestratorBlockedError,
+    OrchestratorError,
+    OrchestratorValidationError,
+    generate_orchestrator_plan,
+    validate_orchestrator_plan,
+)
 from .schemas import (
-    HypothesisTask,
+    AgentRole,
+    ExpectedOutput,
+    InvestigationScope,
+    InvestigationStrategy,
+    LLMPlanPayload,
+    LLMTaskPayload,
     OrchestratorPlan,
-    SchedulingSummary,
-    TaskCheckReport,
+    OrchestratorTask,
+    TaskDefinition,
+    TaskStatus,
 )
 
 __all__ = [
+    "generate_orchestrator_plan",
+    "validate_orchestrator_plan",
+    "OrchestratorError",
+    "OrchestratorBlockedError",
+    "OrchestratorValidationError",
     "OrchestratorPlan",
-    "HypothesisTask",
-    "TaskCheckReport",
-    "SchedulingSummary",
+    "OrchestratorTask",
+    "InvestigationStrategy",
+    "AgentRole",
+    "TaskDefinition",
+    "InvestigationScope",
+    "ExpectedOutput",
+    "LLMPlanPayload",
+    "LLMTaskPayload",
+    "TaskStatus",
 ]

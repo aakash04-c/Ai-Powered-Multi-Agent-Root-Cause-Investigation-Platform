@@ -232,11 +232,14 @@ def get_orchestration_plan(
     ]
 
     summary = run_context_summary_from_state(incident=incident_dict, evidences=ev_dicts)
+    orchestration_error = None
     try:
-        from app.orchestrator import run_orchestrator_pipeline  # type: ignore[attr-defined]
-        plan = run_orchestrator_pipeline(summary)
-    except ImportError:
+        from app.orchestrator import OrchestratorError, generate_orchestrator_plan
+
+        plan = generate_orchestrator_plan(summary)
+    except OrchestratorError as exc:
         plan = None
+        orchestration_error = str(exc)
 
     return {
         "incident_id": str(incident.incident_id),
@@ -244,4 +247,5 @@ def get_orchestration_plan(
         "source": "computed",
         "context_summary": summary,
         "orchestrator_plan": plan,
+        "orchestration_error": orchestration_error,
     }

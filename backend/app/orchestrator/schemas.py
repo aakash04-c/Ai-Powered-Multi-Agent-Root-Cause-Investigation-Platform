@@ -1,58 +1,104 @@
+"""Pydantic contracts for Orchestrator planning."""
+
 from typing import List, Literal
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
-TaskPriority = Literal["P0", "P1", "P2", "P3"]
-ScheduleStatus = Literal["QUEUED", "DISPATCHED", "BLOCKED"]
-OrchestrationStatus = Literal["SCHEDULED", "PARTIAL_NEEDS_REVIEW", "BLOCKED"]
+TaskStatus = Literal["PENDING", "RUNNING", "COMPLETED", "FAILED"]
 
 
-class HypothesisTask(BaseModel):
-    """A single investigation task assigned to a dynamic Hypothesis Agent role."""
+class StrictModel(BaseModel):
+    """Base model that rejects unexpected fields and strips whitespace."""
 
-    task_id: str
-    agent_role: str
-    hypothesis: str
-    objective: str
-    priority: TaskPriority
-    priority_score: int = Field(..., ge=1, le=100)
-    assigned_evidence_ids: List[str] = Field(default_factory=list)
-    target_services: List[str] = Field(default_factory=list)
-    focus_telemetry_types: List[str] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class InvestigationStrategy(StrictModel):
+    """Overall investigation approach."""
+
+    overview: str = Field(..., min_length=1)
+    key_investigation_questions: List[str] = Field(..., min_length=1)
+
+
+class AgentRole(StrictModel):
+    """Specialist role assigned to a Hypothesis Agent."""
+
+    role_name: str = Field(..., min_length=1)
+    role_description: str = Field(..., min_length=1)
+
+
+class TaskDefinition(StrictModel):
+    """Specific investigation responsibility."""
+
+    title: str = Field(..., min_length=1)
+    objective: str = Field(..., min_length=1)
+    investigation_question: str = Field(..., min_length=1)
+    instructions: List[str] = Field(..., min_length=1)
+
+
+class InvestigationScope(StrictModel):
+    """Retrieval boundaries and focus for RAG investigation."""
+
+    services: List[str] = Field(default_factory=list)
+    telemetry_types: List[str] = Field(default_factory=list)
     time_window: str = ""
-    depends_on: List[str] = Field(default_factory=list)
-    schedule_status: ScheduleStatus = "QUEUED"
-    allocated_token_budget: int = Field(default=1500, ge=0)
-    is_exploratory: bool = False
+    focus_areas: List[str] = Field(default_factory=list)
 
 
-class TaskCheckReport(BaseModel):
-    """Deterministic Python verification result (never overridden by AI)."""
+class ExpectedOutput(StrictModel):
+    """Required structure of a Hypothesis Agent's findings."""
 
-    passed: bool
-    errors: List[str] = Field(default_factory=list)
-    repair_attempts: int = Field(default=0, ge=0, le=1)
-    used_fallback: bool = False
+    required_sections: List[
+        Literal[
+            "finding",
+            "supporting_evidence",
+            "contradicting_evidence",
+            "evidence_gaps",
+            "confidence",
+        ]
+    ] = Field(
+        default_factory=lambda: [
+            "finding",
+            "supporting_evidence",
+            "contradicting_evidence",
+            "evidence_gaps",
+            "confidence",
+        ]
+    )
 
 
-class SchedulingSummary(BaseModel):
-    """Queue dispatch and shared token budget summary."""
+class LLMTaskPayload(StrictModel):
+    """Strict LLM output shape for a single task (before Python IDs/status)."""
 
-    max_concurrent_hypotheses: int
-    total_token_budget: int
-    reserved_token_budget: int
-    allocated_token_budget: int
-    dispatched_task_ids: List[str] = Field(default_factory=list)
-    queued_task_ids: List[str] = Field(default_factory=list)
+    agent_role: AgentRole
+    task: TaskDefinition
+    investigation_scope: InvestigationScope = Field(default_factory=InvestigationScope)
 
 
-class OrchestratorPlan(BaseModel):
-    """Validated Phase 2 output handed from Orchestrator to Phase 3 Hypothesis Agents."""
+class LLMPlanPayload(StrictModel):
+    """Strict LLM output shape for the full plan."""
 
-    trace_id: str
-    incident_id: str
-    orchestration_status: OrchestrationStatus
-    orchestrator_summary: str
-    tasks: List[HypothesisTask] = Field(default_factory=list)
-    task_checks: TaskCheckReport
-    scheduling_summary: SchedulingSummary
+    investigation_strategy: InvestigationStrategy
+    tasks: List[LLMTaskPayload] = Field(..., min_length=1)
+
+
+class OrchestratorTask(StrictModel):
+    """A dynamically generated investigation task."""
+
+    task_id: str = Field(..., min_length=1)
+    agent_role: AgentRole
+    task: TaskDefinition
+    investigation_scope: InvestigationScope
+    expected_output: ExpectedOutput = Field(default_factory=ExpectedOutput)
+    status: TaskStatus = "PENDING"
+
+
+class OrchestratorPlan(StrictModel):
+    """Complete validated Orchestrator investigation plan."""
+
+    plan_id: str = Field(..., min_length=1)
+    incident_id: str = Field(..., min_length=1)
+    investigation_strategy: InvestigationStrategy
+    tasks: List[OrchestratorTask] = Field(..., min_length=1)
+    plan_status: Literal["GENERATED"] = "GENERATED"
