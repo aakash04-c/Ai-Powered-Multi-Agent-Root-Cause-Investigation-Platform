@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.db import repositories
 from app.db.models import EvidenceChunk, EvidenceItem
-from app.services.embedding_service import generate_embedding
+from app.services.embedding_service import generate_embeddings_batch
 from app.services.preprocessors import (
     preprocess_jira,
     preprocess_logs,
@@ -148,9 +148,15 @@ def prepare_evidence_for_incident(
     saved_chunks: List[EvidenceChunk] = []
     now_utc = datetime.now(timezone.utc)
 
-    for rec in processed_records:
+    embeddings: List[Optional[List[float]]]
+    if generate_embeddings:
+        contents = [rec.get("content", "") for rec in processed_records]
+        embeddings = list(generate_embeddings_batch(contents))
+    else:
+        embeddings = [None] * len(processed_records)
+
+    for rec, embedding in zip(processed_records, embeddings):
         content = rec.get("content", "")
-        embedding = generate_embedding(content) if generate_embeddings else None
 
         # Parse timestamps
         tr = rec.get("time_range")
