@@ -7,6 +7,7 @@ import {
   FileText,
   Loader2,
   Upload,
+  X,
 } from "lucide-react";
 import { listEvidence, uploadEvidence } from "../api/client";
 import IdPill from "./IdPill";
@@ -29,10 +30,12 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
   const [uploadError, setUploadError] = useState(null);
   const [uploadResult, setUploadResult] = useState(null);
 
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
+    setPendingFiles([]);
     setSelectedFile(null);
     setSelectedItem(null);
     setOffset(0);
@@ -61,16 +64,47 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
     fetchEvidence(offset);
   }, [fetchEvidence, offset]);
 
-  const handleFiles = async (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
+  const handleStageFiles = (fileList) => {
+    const incoming = Array.from(fileList || []);
+    if (incoming.length === 0) return;
+    setUploadError(null);
+    setUploadResult(null);
+
+    setPendingFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}`));
+      const next = [...prev];
+      for (const f of incoming) {
+        const key = `${f.name}:${f.size}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(f);
+        }
+      }
+      return next;
+    });
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemovePendingFile = (targetFile) => {
+    setPendingFiles((prev) =>
+      prev.filter(
+        (f) => !(f.name === targetFile.name && f.size === targetFile.size)
+      )
+    );
+  };
+
+  const handleUploadPending = async () => {
+    if (pendingFiles.length === 0 || uploading) return;
 
     setUploading(true);
     setUploadError(null);
     setUploadResult(null);
 
     try {
-      const res = await uploadEvidence(incidentId, files, { deduplicate });
+      const res = await uploadEvidence(incidentId, pendingFiles, { deduplicate });
       const added = res.inserted_count ?? 0;
       const skipped = res.skipped_count ?? 0;
       setUploadResult(
@@ -78,6 +112,7 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
           skipped === 1 ? "duplicate" : "duplicates"
         } skipped`
       );
+      setPendingFiles([]);
       setOffset(0);
       await fetchEvidence(0);
       if (onEvidenceUploaded) {
@@ -87,9 +122,6 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
       setUploadError(err.message || "Unable to upload evidence files");
     } finally {
       setUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   };
 
@@ -97,7 +129,7 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
     e.preventDefault();
     setDragging(false);
     if (uploading) return;
-    handleFiles(e.dataTransfer.files);
+    handleStageFiles(e.dataTransfer.files);
   };
 
   const hasPrev = offset > 0;
@@ -151,18 +183,36 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-[4px] bg-bg border border-border text-accent">
+            <button
+              type="button"
+              disabled={uploading || pendingFiles.length === 0}
+              onClick={handleUploadPending}
+              title={
+                pendingFiles.length > 0
+                  ? `Upload ${pendingFiles.length} selected file(s)`
+                  : "Select files first to upload"
+              }
+              className={`p-2 rounded-[4px] border transition-colors ${
+                pendingFiles.length > 0 && !uploading
+                  ? "bg-accent border-accent text-accent-contrast hover:bg-accent-hover cursor-pointer"
+                  : "bg-bg border-border text-accent opacity-70 cursor-default"
+              }`}
+            >
               {uploading ? (
                 <Loader2 size={16} className="animate-spin" />
               ) : (
                 <Upload size={16} />
               )}
-            </div>
+            </button>
             <div>
               <div className="text-[13px] font-medium text-ink">
                 {uploading
                   ? "Uploading evidence files..."
-                  : "Drop files here or select files to upload"}
+                  : pendingFiles.length > 0
+                    ? `${pendingFiles.length} ${
+                        pendingFiles.length === 1 ? "file" : "files"
+                      } ready to upload`
+                    : "Drop files here or select files to upload"}
               </div>
               <div className="text-[12px] text-muted">
                 Supported formats: .json, .jsonl, .csv, .log, and .txt
@@ -186,19 +236,67 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
               type="file"
               multiple
               accept=".json,.jsonl,.csv,.txt,.log"
-              onChange={(e) => handleFiles(e.target.files)}
+              onChange={(e) => handleStageFiles(e.target.files)}
               className="hidden"
             />
             <button
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 text-[13px] font-medium text-accent-contrast bg-accent hover:bg-accent-hover rounded-[5px] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3 py-1.5 text-[13px] font-medium text-ink bg-surface border border-border-strong hover:bg-neutral-bg rounded-[5px] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               Select Files
             </button>
           </div>
         </div>
+
+        {pendingFiles.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingFiles.map((file) => (
+                <span
+                  key={`${file.name}:${file.size}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-bg border border-border text-[12px] font-mono text-ink"
+                >
+                  <span>{file.name}</span>
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => handleRemovePendingFile(file)}
+                    aria-label={`Remove ${file.name}`}
+                    className="text-muted hover:text-danger cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => setPendingFiles([])}
+                className="px-2.5 py-1.5 text-[12px] font-medium text-muted hover:text-ink cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={handleUploadPending}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-accent-contrast bg-accent hover:bg-accent-hover rounded-[5px] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {uploading ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Upload size={14} />
+                )}
+                <span>Upload Files ({pendingFiles.length})</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {uploadResult && (
           <div className="mt-3 pt-2.5 border-t border-border text-[12px] font-medium text-success">

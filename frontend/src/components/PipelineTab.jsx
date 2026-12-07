@@ -23,6 +23,11 @@ const GRAPH_NODES = [
     description: "Prepare incident details and evidence for investigation.",
   },
   {
+    id: "mark_ready",
+    label: "Mark Ready",
+    description: "Mark the investigation as ready and record its completion time.",
+  },
+  {
     id: "generate_context_summary",
     label: "Generate Context Summary",
     description: "Summarize incident context and check investigation readiness.",
@@ -31,11 +36,6 @@ const GRAPH_NODES = [
     id: "orchestrate_tasks",
     label: "Orchestrate Tasks",
     description: "Divide the investigation into smaller tasks.",
-  },
-  {
-    id: "mark_ready",
-    label: "Mark Ready",
-    description: "Mark the investigation as ready and record its completion time.",
   },
 ];
 
@@ -252,9 +252,17 @@ export default function PipelineTab({
               badge = <WorkflowStatusBadge status="Running" />;
             } else if (perNode?.status) {
               const s = perNode.status;
-              if (s === "failed" || s === "Failed" || s === "BLOCKED") {
+              const upper = s.toUpperCase();
+              if (upper === "FAILED" || upper === "BLOCKED") {
                 icon = <XCircle size={16} className="text-danger" />;
-              } else if (s === "READY" || s === "Done" || s === "Completed") {
+              } else if (
+                upper === "READY" ||
+                upper === "PARTIALLY_READY" ||
+                upper === "DONE" ||
+                upper === "COMPLETED" ||
+                upper === "SCHEDULED" ||
+                upper === "GENERATED"
+              ) {
                 icon = <CheckCircle2 size={16} className="text-success" />;
               }
               badge = <WorkflowStatusBadge status={s} />;

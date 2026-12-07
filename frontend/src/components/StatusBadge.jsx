@@ -16,6 +16,9 @@ const INCIDENT_STATUS_STYLES = {
 const WORKFLOW_STATUS_STYLES = {
   READY: "bg-success-bg text-success border-success-border",
   Completed: "bg-success-bg text-success border-success-border",
+  COMPLETED: "bg-success-bg text-success border-success-border",
+  SCHEDULED: "bg-success-bg text-success border-success-border",
+  GENERATED: "bg-success-bg text-success border-success-border",
   Done: "bg-success-bg text-success border-success-border",
   PARTIALLY_READY: "bg-warning-bg text-warning border-warning-border",
   received: "bg-warning-bg text-warning border-warning-border",
@@ -25,6 +28,7 @@ const WORKFLOW_STATUS_STYLES = {
   BLOCKED: "bg-danger-bg text-danger border-danger-border",
   failed: "bg-danger-bg text-danger border-danger-border",
   Failed: "bg-danger-bg text-danger border-danger-border",
+  FAILED: "bg-danger-bg text-danger border-danger-border",
   Planned: "bg-neutral-bg text-neutral border-border",
   "Not run": "bg-neutral-bg text-neutral border-border",
   "Not yet implemented": "bg-neutral-bg text-neutral border-border",
