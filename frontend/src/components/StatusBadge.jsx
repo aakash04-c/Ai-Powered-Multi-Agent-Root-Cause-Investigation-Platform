@@ -55,7 +55,12 @@ export function IncidentStatusBadge({ status }) {
 }
 
 export function WorkflowStatusBadge({ status }) {
-  const key = status || "Not run";
+  const key =
+    typeof status === "string"
+      ? status
+      : status && typeof status === "object" && typeof status.status === "string"
+        ? status.status
+        : "Not run";
   const cls =
     WORKFLOW_STATUS_STYLES[key] ||
     "bg-neutral-bg text-neutral border-border";

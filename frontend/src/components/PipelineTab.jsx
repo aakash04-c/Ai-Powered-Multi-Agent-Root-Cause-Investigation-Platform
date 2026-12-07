@@ -62,7 +62,11 @@ function getNodeReport(nodeId, resultObj) {
 
   if (nodeId === "generate_context_summary" && resultObj.context_summary) {
     const cs = resultObj.context_summary;
-    const verdict = cs.readiness_verdict || cs.verdict || cs.status;
+    const rawVerdict = cs.readiness_verdict || cs.verdict || cs.status;
+    const verdict =
+      typeof rawVerdict === "object" && rawVerdict !== null
+        ? rawVerdict.status || "Done"
+        : rawVerdict;
     return {
       status: verdict || "Done",
       detail: verdict ? `Verdict: ${verdict}` : null,
@@ -71,11 +75,16 @@ function getNodeReport(nodeId, resultObj) {
 
   if (
     nodeId === "orchestrate_tasks" &&
-    (resultObj.orchestration_tasks || resultObj.tasks)
+    (resultObj.orchestrator_plan?.tasks ||
+      resultObj.orchestration_tasks ||
+      resultObj.tasks)
   ) {
-    const tasks = resultObj.orchestration_tasks || resultObj.tasks;
+    const tasks =
+      resultObj.orchestrator_plan?.tasks ||
+      resultObj.orchestration_tasks ||
+      resultObj.tasks;
     return {
-      status: "Done",
+      status: resultObj.orchestration_status || "Done",
       detail: Array.isArray(tasks) ? `${tasks.length} tasks` : null,
     };
   }
