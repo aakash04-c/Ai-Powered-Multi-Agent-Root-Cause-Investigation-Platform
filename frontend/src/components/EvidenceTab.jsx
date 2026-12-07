@@ -1,13 +1,20 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Loader2,
+  Upload,
+} from "lucide-react";
 import { listEvidence, uploadEvidence } from "../api/client";
 import IdPill from "./IdPill";
 import EvidenceDrawer from "./EvidenceDrawer";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
 import { formatDateTime, formatScore } from "../utils/format";
 
-const PAGE_LIMIT = 100;
+const PAGE_LIMIT = 200;
 
 export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
   const fileInputRef = useRef(null);
@@ -22,7 +29,14 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
   const [uploadError, setUploadError] = useState(null);
   const [uploadResult, setUploadResult] = useState(null);
 
+  const [selectedFile, setSelectedFile] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+
+  useEffect(() => {
+    setSelectedFile(null);
+    setSelectedItem(null);
+    setOffset(0);
+  }, [incidentId]);
 
   const fetchEvidence = useCallback(
     async (targetOffset) => {
@@ -88,6 +102,39 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
 
   const hasPrev = offset > 0;
   const hasNext = items.length === PAGE_LIMIT;
+
+  const groupedFiles = useMemo(() => {
+    const map = new Map();
+    for (const item of items) {
+      const fileName = item.source_name || item.source_type || "Unknown Source";
+      if (!map.has(fileName)) {
+        map.set(fileName, {
+          fileName,
+          evidenceTypes: new Set(),
+          records: [],
+          latestIngestedAt: item.ingested_at || item.event_time || null,
+        });
+      }
+      const group = map.get(fileName);
+      if (item.evidence_type) {
+        group.evidenceTypes.add(item.evidence_type);
+      }
+      group.records.push(item);
+      const ts = item.ingested_at || item.event_time;
+      if (ts && (!group.latestIngestedAt || ts > group.latestIngestedAt)) {
+        group.latestIngestedAt = ts;
+      }
+    }
+    return Array.from(map.values()).map((g) => ({
+      ...g,
+      evidenceTypes: Array.from(g.evidenceTypes),
+    }));
+  }, [items]);
+
+  const activeFileGroup = useMemo(() => {
+    if (!selectedFile) return null;
+    return groupedFiles.find((g) => g.fileName === selectedFile) || null;
+  }, [groupedFiles, selectedFile]);
 
   return (
     <div className="space-y-4">
@@ -172,8 +219,98 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
           title="No Evidence Added"
           description="Upload log or telemetry files above to attach supporting evidence to this incident."
         />
+      ) : !activeFileGroup ? (
+        <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
+          <div className="px-3 py-2 border-b border-border bg-surface-muted flex items-center justify-between text-[12px] font-medium text-muted">
+            <span>Uploaded Evidence Files ({groupedFiles.length})</span>
+            <span>Click a file to view normalized records</span>
+          </div>
+          <div className="divide-y divide-border">
+            {groupedFiles.map((fileGroup) => (
+              <button
+                key={fileGroup.fileName}
+                type="button"
+                onClick={() => setSelectedFile(fileGroup.fileName)}
+                className="w-full text-left px-4 py-3 hover:bg-bg flex items-center justify-between gap-4 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-[4px] bg-bg border border-border text-accent shrink-0">
+                    <FileText size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium text-ink truncate">
+                      {fileGroup.fileName}
+                    </div>
+                    <div className="text-[12px] text-muted font-mono truncate">
+                      {fileGroup.evidenceTypes.join(", ") || "generic"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 shrink-0 text-[12px]">
+                  <span className="px-2 py-0.5 rounded-[4px] bg-surface-muted border border-border font-mono text-ink">
+                    {fileGroup.records.length}{" "}
+                    {fileGroup.records.length === 1 ? "record" : "records"}
+                  </span>
+                  <span className="text-muted font-mono hidden sm:inline">
+                    {formatDateTime(fileGroup.latestIngestedAt)}
+                  </span>
+                  <ChevronRight size={16} className="text-muted" />
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {(hasPrev || hasNext) && (
+            <div className="flex items-center justify-between px-3 py-2 border-t border-border bg-surface-muted text-[12px] text-muted">
+              <span>
+                Showing {items.length} items{offset > 0 ? ` (offset ${offset})` : ""}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_LIMIT))}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-surface border border-border text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:bg-neutral-bg cursor-pointer"
+                >
+                  <ChevronLeft size={16} />
+                  <span>Previous</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => setOffset((prev) => prev + PAGE_LIMIT)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-surface border border-border text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:bg-neutral-bg cursor-pointer"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
+          <div className="px-3 py-2.5 border-b border-border bg-surface-muted flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSelectedFile(null)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-medium rounded-[4px] bg-surface border border-border text-ink hover:bg-neutral-bg cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Back to Files</span>
+              </button>
+              <span className="text-[13px] font-medium text-ink truncate">
+                {activeFileGroup.fileName}
+              </span>
+            </div>
+            <span className="text-[12px] font-mono text-muted">
+              {activeFileGroup.records.length}{" "}
+              {activeFileGroup.records.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
@@ -187,7 +324,7 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-[13px]">
-                {items.map((item) => (
+                {activeFileGroup.records.map((item) => (
                   <tr
                     key={item.evidence_id}
                     onClick={() => setSelectedItem(item)}
@@ -219,32 +356,6 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
                 ))}
               </tbody>
             </table>
-          </div>
-
-          <div className="flex items-center justify-between px-3 py-2 border-t border-border bg-surface-muted text-[12px] text-muted">
-            <span>
-              Showing {items.length} items{offset > 0 ? ` (offset ${offset})` : ""}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!hasPrev}
-                onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_LIMIT))}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-surface border border-border text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:bg-neutral-bg cursor-pointer"
-              >
-                <ChevronLeft size={16} />
-                <span>Previous</span>
-              </button>
-              <button
-                type="button"
-                disabled={!hasNext}
-                onClick={() => setOffset((prev) => prev + PAGE_LIMIT)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-surface border border-border text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:bg-neutral-bg cursor-pointer"
-              >
-                <span>Next</span>
-                <ChevronRight size={16} />
-              </button>
-            </div>
           </div>
         </div>
       )}
