@@ -330,26 +330,15 @@ def route_batch_to_agents(state: dict):
     ]
 
 
-# NODE 8: Hypothesis Agent Execution Slot (placeholder until Hypothesis Agents are implemented)
+# NODE 8: Hypothesis Agent Execution Slot (5-step reusable LangGraph worker subgraph)
+from app.workflow.hypothesis_agent import run_hypothesis_agent_task
+
+
 def hypothesis_agent_execution(agent_input: dict) -> dict:
     """Executes one assigned task slot with ONLY `incident_context` and `task`."""
     incident_context = agent_input.get("incident_context") or {}
     task = agent_input.get("task") or {}
-    role_info = task.get("agent_role")
-    task_info = task.get("task")
-
-    return {
-        "hypothesis_findings": [
-            {
-                "task_id": task.get("task_id"),
-                "role_name": role_info.get("role_name") if isinstance(role_info, dict) else task.get("role_name"),
-                "task_title": task_info.get("title") if isinstance(task_info, dict) else task.get("task_title"),
-                "incident_id": incident_context.get("incident_id"),
-                "status": "COMPLETED",
-                "summary": "Task dispatched to hypothesis execution slot (Hypothesis Agent implementation pending).",
-            }
-        ]
-    }
+    return run_hypothesis_agent_task(incident_context=incident_context, task=task)
 
 
 # NODE 9: Merge Findings & Transition Batch Task Statuses
