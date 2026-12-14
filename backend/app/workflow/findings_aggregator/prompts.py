@@ -19,7 +19,7 @@ OBJECTIVES:
 3. Merge hypotheses only when they represent the same
    underlying potential root cause.
 4. Preserve distinct hypotheses separately.
-5. Consolidate reasoning from multiple agents.
+5. Consolidate reasoning from different agents.
 6. Identify supporting evidence.
 7. Identify contradicting evidence.
 8. Identify common evidence gaps.
@@ -44,8 +44,8 @@ STRICT RULES:
 - Do not declare a definitive root cause unless
   the supplied evidence establishes it.
 
-This is an investigation report, not a final
-root-cause verdict.
+The output represents an investigation report,
+not a final root-cause verdict.
 
 The Contradiction Agent will independently
 challenge the consolidated findings.
@@ -61,14 +61,8 @@ INCIDENT ID:
 INCIDENT CONTEXT:
 {incident_context}
 
-TOTAL EXPECTED TASKS:
+TOTAL HYPOTHESIS AGENTS:
 {total_tasks}
-
-COMPLETED TASKS:
-{completed_tasks}
-
-FAILED TASKS:
-{failed_tasks}
 
 HYPOTHESIS AGENT FINDINGS:
 {hypothesis_findings}

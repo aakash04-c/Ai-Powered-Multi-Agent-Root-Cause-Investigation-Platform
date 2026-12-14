@@ -4,8 +4,9 @@ import logging
 
 from workflow.state import InvestigationState
 
-from .llm import structured_aggregator_llm
+from .schemas import ConsolidatedRCAReport
 from .prompts import aggregator_prompt
+from .llm import structured_aggregator_llm
 from .database import save_report
 
 
@@ -22,16 +23,7 @@ REQUIRED_FINDING_FIELDS = [
 ]
 
 
-def get_task_ids(tasks: list) -> set:
-
-    return {
-        task["task_id"]
-        for task in tasks
-        if isinstance(task, dict) and task.get("task_id")
-    }
-
-
-def collect_findings(findings: list) -> dict:
+def collect_findings(findings: list) -> list:
 
     unique_findings = {}
 
@@ -67,74 +59,10 @@ def collect_findings(findings: list) -> dict:
                     f"{field} must be a list for task {task_id}"
                 )
 
-        # Keep the latest result if a task was retried.
+        # Avoid processing duplicate worker results.
         unique_findings[task_id] = finding
 
-    return unique_findings
-
-
-def check_completion(
-    state: InvestigationState,
-    findings: dict
-) -> tuple:
-
-    pending = state.get("pending_tasks", [])
-    running = state.get("running_tasks", [])
-    completed = state.get("completed_tasks", [])
-    failed = state.get("failed_tasks", [])
-
-    pending_ids = get_task_ids(pending)
-    running_ids = get_task_ids(running)
-    completed_ids = get_task_ids(completed)
-    failed_ids = get_task_ids(failed)
-
-    plan = state.get("orchestrator_plan") or {}
-    planned_tasks = plan.get("tasks", [])
-
-    planned_ids = get_task_ids(planned_tasks)
-
-    expected_ids = (
-        planned_ids
-        if planned_ids
-        else (
-            pending_ids
-            | running_ids
-            | completed_ids
-            | failed_ids
-        )
-    )
-
-    received_ids = set(findings.keys())
-
-    unknown_ids = received_ids - expected_ids
-
-    if unknown_ids:
-        raise ValueError(
-            f"Findings received for unknown tasks: {unknown_ids}"
-        )
-
-    missing_results = completed_ids - received_ids
-
-    if missing_results:
-        raise ValueError(
-            f"Completed tasks have no findings: {missing_results}"
-        )
-
-    terminal_ids = completed_ids | failed_ids
-
-    all_finished = (
-        bool(expected_ids)
-        and not pending_ids
-        and not running_ids
-        and expected_ids.issubset(terminal_ids)
-    )
-
-    return (
-        all_finished,
-        expected_ids,
-        completed_ids,
-        failed_ids
-    )
+    return list(unique_findings.values())
 
 
 def findings_aggregator(
@@ -145,68 +73,35 @@ def findings_aggregator(
 
     try:
 
-        # 1. Collect accumulated Hypothesis Agent findings
+        # 1. Receive accumulated Hypothesis Agent findings.
 
-        raw_findings = state.get(
+        findings = state.get(
             "hypothesis_findings",
             []
         )
 
-        findings = collect_findings(raw_findings)
-
-        # 2. Check whether all investigation tasks are finished
-
-        (
-            all_finished,
-            expected_ids,
-            completed_ids,
-            failed_ids
-        ) = check_completion(state, findings)
-
-        logger.info(
-            "Expected: %d | Completed: %d | Failed: %d | Findings: %d",
-            len(expected_ids),
-            len(completed_ids),
-            len(failed_ids),
-            len(findings)
-        )
-
-        # 3. Wait for remaining batches
-
-        if not all_finished:
-
-            logger.info(
-                "Investigation incomplete. Waiting for next batch."
-            )
-
-            return {
-                "aggregation_status": "collecting"
-            }
-
-        # 4. Prepare successful findings
-
-        successful_findings = [
-            finding
-            for task_id, finding in findings.items()
-            if task_id in completed_ids
-        ]
-
-        if not successful_findings:
+        if not findings:
             raise ValueError(
-                "No successful Hypothesis Agent findings available"
+                "No Hypothesis Agent findings received"
             )
+
+        # 2. Validate and deduplicate findings.
+
+        findings = collect_findings(findings)
 
         incident_id = state.get("incident_id")
 
         if not incident_id:
             raise ValueError("Missing incident_id")
 
+        # 3. Prepare incident context.
+
         incident_context = state.get(
             "context_summary",
             {}
         )
 
-        # 5. Consolidate using the dedicated LLM
+        # 4. Invoke the dedicated Aggregator LLM.
 
         chain = aggregator_prompt | structured_aggregator_llm
 
@@ -219,28 +114,26 @@ def findings_aggregator(
                 default=str
             ),
 
-            "total_tasks": len(expected_ids),
-
-            "completed_tasks": len(completed_ids),
-
-            "failed_tasks": len(failed_ids),
+            "total_tasks": len(findings),
 
             "hypothesis_findings": json.dumps(
-                successful_findings,
+                findings,
                 default=str
             )
         })
 
-        # 6. Prepare report for PostgreSQL
+        # 5. Validate structured output.
+
+        report = ConsolidatedRCAReport.model_validate(report)
 
         report_data = report.model_dump()
 
-        report_data["incident_id"] = incident_id
-        report_data["total_tasks"] = len(expected_ids)
-        report_data["completed_tasks"] = len(completed_ids)
-        report_data["failed_tasks"] = len(failed_ids)
+        # Preserve authoritative metadata from the graph.
 
-        # 7. Persist the consolidated report
+        report_data["incident_id"] = incident_id
+        report_data["total_tasks"] = len(findings)
+
+        # 6. Store the consolidated report in PostgreSQL.
 
         save_report(
             incident_id,
@@ -248,9 +141,11 @@ def findings_aggregator(
         )
 
         logger.info(
-            "Consolidated report persisted for incident %s",
+            "Findings successfully consolidated for incident %s",
             incident_id
         )
+
+        # 7. No report is added to InvestigationState.
 
         return {
             "aggregation_status": "completed"
@@ -258,7 +153,9 @@ def findings_aggregator(
 
     except Exception:
 
-        logger.exception("Findings Aggregator failed")
+        logger.exception(
+            "Findings Aggregator execution failed"
+        )
 
         return {
             "aggregation_status": "failed"
