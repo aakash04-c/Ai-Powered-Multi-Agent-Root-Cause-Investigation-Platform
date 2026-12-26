@@ -560,3 +560,117 @@ def test_findings_aggregator_budget_trim_and_413_retry():
     assert len(calls) == 2
     assert calls[1] < calls[0]
     mock_save.assert_called_once()
+
+
+def test_main_graph_wires_contradiction_agent_after_aggregator():
+    from langgraph.checkpoint.memory import MemorySaver
+    from app.workflow.state import RESET_SENTINEL
+
+    saver = MemorySaver()
+    graph = build_investigation_graph(checkpointer=saver)
+    config = {"configurable": {"thread_id": "investigation-contradiction-wire"}}
+
+    def make_llm():
+        return {
+            "investigation_strategy": {"overview": "strategy", "key_investigation_questions": ["Q1"]},
+            "tasks": [_make_llm_task(1, objective="obj 1", question="q 1")],
+        }
+
+    def run_mock_agent(incident_context, task):
+        return {
+            "hypothesis_findings": [
+                {
+                    "task_id": task["task_id"],
+                    "hypothesis": "ConfigMap typo caused crash",
+                    "reasoning": "Logs matched",
+                    "supporting_evidence": [],
+                    "contradicting_evidence": [],
+                    "evidence_gaps": [],
+                    "status": "COMPLETED",
+                }
+            ]
+        }
+
+    mock_contra_out = {
+        "status": "COMPLETED",
+        "top_hypotheses": [
+            {
+                "rank": 1,
+                "hypothesis_id": "HYP-001",
+                "hypothesis": "ConfigMap typo caused crash",
+                "verdict": "SUPPORTED",
+                "score": 0.91,
+                "score_breakdown": {"R": 1.0, "T": 1.0, "C": 0.95, "S": 0.9, "D": 0.67},
+                "summary": "Confirmed.",
+            }
+        ],
+        "ranked_hypotheses": [
+            {
+                "rank": 1,
+                "hypothesis_id": "HYP-001",
+                "hypothesis": "ConfigMap typo caused crash",
+                "verdict": "SUPPORTED",
+                "score": 0.91,
+            }
+        ],
+        "errors": [],
+        "api_limit_warnings": [],
+    }
+
+    base_state = {
+        "incident": {
+            "incident_id": "INC-CONTRA-1",
+            "title": "Service crash",
+            "original_text": "CrashLoopBackOff",
+            "affected_service": "order-service",
+            "severity": "SEV1",
+            "occurred_at": "2026-10-24T09:30:00+05:30",
+            "status": "pending",
+        },
+        "evidences": [],
+        "hypothesis_findings": [RESET_SENTINEL],
+        "api_limit_warnings": [RESET_SENTINEL],
+    }
+
+    from langchain_core.runnables import RunnableLambda
+    from app.workflow.findings_aggregator.schemas import ConsolidatedRCAReport
+
+    valid_report = ConsolidatedRCAReport(
+        incident_id="INC-CONTRA-1",
+        investigation_summary="Summary",
+        consolidated_hypotheses=[],
+        disagreements=[],
+        evidence_gaps=[],
+        causal_links=[],
+        unresolved_questions=[],
+        completed_tasks=1,
+        failed_tasks=0,
+        total_tasks=1,
+    )
+
+    with patch("app.context_summary.synthesizer.os.getenv", return_value=""), \
+         patch("app.orchestrator.agent.call_groq_json", return_value=make_llm()), \
+         patch("app.workflow.nodes.run_hypothesis_agent_task", side_effect=run_mock_agent), \
+         patch("app.workflow.findings_aggregator.node.get_structured_aggregator_llm", return_value=RunnableLambda(lambda _: valid_report)), \
+         patch("app.workflow.findings_aggregator.node.save_report"), \
+         patch("app.workflow.nodes.run_contradiction_agent_nodes", return_value=mock_contra_out) as mock_contra:
+        res = graph.invoke(dict(base_state, run_id="run-contra-1"), config=config)
+
+    mock_contra.assert_called_once()
+    assert res["aggregation_status"] == "completed"
+    assert res["contradiction_status"] == "COMPLETED"
+    assert res["top_ranked_hypotheses"][0]["hypothesis_id"] == "HYP-001"
+    assert res["top_ranked_hypotheses"][0]["score"] == 0.91
+
+    # When aggregation fails, contradiction_agent must be skipped
+    with patch("app.context_summary.synthesizer.os.getenv", return_value=""), \
+         patch("app.orchestrator.agent.call_groq_json", return_value=make_llm()), \
+         patch("app.workflow.nodes.run_hypothesis_agent_task", side_effect=run_mock_agent), \
+         patch("app.workflow.findings_aggregator.node.get_structured_aggregator_llm", side_effect=RuntimeError("Agg failed")), \
+         patch("app.workflow.nodes.run_contradiction_agent_nodes") as mock_contra_skip:
+        res_skip = graph.invoke(dict(base_state, run_id="run-contra-2"), config=config)
+
+    mock_contra_skip.assert_not_called()
+    assert res_skip["aggregation_status"] == "failed"
+    assert res_skip["contradiction_status"] is None
+    assert res_skip["top_ranked_hypotheses"] == []

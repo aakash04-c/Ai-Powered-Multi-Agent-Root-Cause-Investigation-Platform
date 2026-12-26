@@ -1,6 +1,7 @@
 from langgraph.graph import END, StateGraph
 from app.workflow.findings_aggregator import findings_aggregator
 from app.workflow.nodes import (
+    contradiction_agent,
     dispatch_tasks,
     generate_context_summary,
     hypothesis_agent_execution,
@@ -37,6 +38,7 @@ def build_investigation_graph(checkpointer=None):
     graph.add_node("hypothesis_agent_execution", hypothesis_agent_execution)
     graph.add_node("merge_findings", merge_findings)
     graph.add_node("findings_aggregator", findings_aggregator)
+    graph.add_node("contradiction_agent", contradiction_agent)
 
     graph.set_entry_point("receive_incident")
 
@@ -93,6 +95,19 @@ def build_investigation_graph(checkpointer=None):
         },
     )
 
-    graph.add_edge("findings_aggregator", END)
+    graph.add_conditional_edges(
+        "findings_aggregator",
+        lambda state: (
+            "contradiction_agent"
+            if state.get("aggregation_status") == "completed"
+            else END
+        ),
+        {
+            "contradiction_agent": "contradiction_agent",
+            END: END,
+        },
+    )
+
+    graph.add_edge("contradiction_agent", END)
 
     return graph.compile(checkpointer=checkpointer)

@@ -56,9 +56,14 @@ const GRAPH_NODES = [
     label: "Result Aggregation",
     description: "Synthesize all hypothesis findings into a consolidated RCA report.",
   },
+  {
+    id: "contradiction_agent",
+    label: "Contradiction & Ranking",
+    description: "Challenge hypotheses with RAG + ID/timeline checks and rank Top 3.",
+  },
 ];
 
-const PLANNED_STAGES = ["Validation and Contradiction Checks"];
+const PLANNED_STAGES = ["Human Review & Final Sign-off"];
 
 const STATUS_STAGE_ORDER = {
   received: 1,
@@ -241,6 +246,26 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
     }
   }
 
+  if (nodeId === "contradiction_agent") {
+    const cStatus = resultObj.contradiction_status;
+    if (cStatus) {
+      const topList = Array.isArray(resultObj.top_ranked_hypotheses)
+        ? resultObj.top_ranked_hypotheses
+        : [];
+      const topScore =
+        topList.length > 0 && typeof topList[0]?.score === "number"
+          ? ` (Top #1: ${topList[0].hypothesis_id} · ${topList[0].score.toFixed(3)})`
+          : "";
+      return {
+        status: cStatus,
+        detail:
+          cStatus === "COMPLETED"
+            ? `Top ${topList.length} ranked${topScore}`
+            : resultObj.contradiction_error || "Contradiction analysis failed",
+      };
+    }
+  }
+
   return null;
 }
 
@@ -281,12 +306,26 @@ export default function PipelineTab({
     activeResult?.aggregation_error ||
     effectiveStateData?.aggregation_error ||
     null;
+  const contraStatus =
+    activeResult?.contradiction_status ||
+    effectiveStateData?.contradiction_status ||
+    null;
+  const contraError =
+    activeResult?.contradiction_error ||
+    effectiveStateData?.contradiction_error ||
+    null;
+  const topRankedHypotheses = Array.isArray(activeResult?.top_ranked_hypotheses)
+    ? activeResult.top_ranked_hypotheses
+    : Array.isArray(effectiveStateData?.top_ranked_hypotheses)
+      ? effectiveStateData.top_ranked_hypotheses
+      : [];
 
   const activeErrors = [
     ...(Array.isArray(lastResult?.errors) ? lastResult.errors : []),
     ...(Array.isArray(effectiveStateData?.errors) ? effectiveStateData.errors : []),
     ...(orchError ? [orchError] : []),
     ...(aggError ? [aggError] : []),
+    ...(contraError ? [contraError] : []),
   ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
 
   const apiLimitWarnings = (() => {
@@ -339,12 +378,14 @@ export default function PipelineTab({
     orchStatus === "FAILED" ||
     orchStatus === "BLOCKED" ||
     aggStatus === "failed" ||
+    contraStatus === "FAILED" ||
     activeErrors.length > 0;
 
   const isDone =
     !running &&
     !isFailed &&
-    (aggStatus === "completed" ||
+    (contraStatus === "COMPLETED" ||
+      aggStatus === "completed" ||
       effectiveStatus === "READY" ||
       effectiveStatus === "PARTIALLY_READY");
 
@@ -754,6 +795,56 @@ export default function PipelineTab({
                   </div>
                 </div>
               )}
+          </div>
+        </div>
+      )}
+
+      {topRankedHypotheses.length > 0 && (
+        <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
+          <div className="px-3 py-2 border-b border-border bg-surface-muted flex items-center justify-between text-[12px] font-medium text-muted">
+            <span>Top Ranked Root Causes ({topRankedHypotheses.length})</span>
+            <WorkflowStatusBadge status={contraStatus || "COMPLETED"} />
+          </div>
+          <div className="divide-y divide-border">
+            {topRankedHypotheses.map((item, idx) => (
+              <div key={item?.hypothesis_id || idx} className="p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[12px] font-semibold text-accent">
+                      #{item?.rank || idx + 1}
+                    </span>
+                    <span className="font-mono text-[12px] font-semibold text-ink">
+                      {item?.hypothesis_id}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {typeof item?.score === "number" && (
+                      <span className="font-mono text-[11px] text-ink font-medium">
+                        score: {item.score.toFixed(3)}
+                      </span>
+                    )}
+                    <WorkflowStatusBadge status={item?.verdict || "INCONCLUSIVE"} />
+                  </div>
+                </div>
+                {item?.hypothesis && (
+                  <p className="text-[13px] text-ink leading-snug">{item.hypothesis}</p>
+                )}
+                {item?.summary && (
+                  <p className="text-[12px] text-muted leading-snug">{item.summary}</p>
+                )}
+                {item?.score_breakdown && (
+                  <div className="flex flex-wrap gap-3 text-[11px] font-mono text-muted">
+                    {["R", "T", "C", "S", "D"].map((k) =>
+                      typeof item.score_breakdown[k] === "number" ? (
+                        <span key={k}>
+                          {k}: {item.score_breakdown[k].toFixed(2)}
+                        </span>
+                      ) : null
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}

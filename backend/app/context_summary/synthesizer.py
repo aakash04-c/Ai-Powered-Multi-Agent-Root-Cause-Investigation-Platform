@@ -26,22 +26,42 @@ for _env_path in (
     load_dotenv(_env_path, override=True)
 
 
+def _truncate_value(val: Any, max_str_chars: int = 240) -> Any:
+    if isinstance(val, str):
+        return val[:max_str_chars] + "..." if len(val) > max_str_chars else val
+    if isinstance(val, dict):
+        return {k: _truncate_value(v, max_str_chars) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_truncate_value(v, max_str_chars) for v in val]
+    return val
+
+
 def _compact_raw_for_prompt(
     raw_files_data: Dict[str, Any],
-    max_records_per_source: int = 25,
+    max_total_chars: int = 14000,
 ) -> Dict[str, Any]:
-    """Caps large telemetry lists so LLM prompts stay within context limits."""
+    """Progressively compact telemetry lists so Context Summary stays under Groq 8000 TPM."""
+    tiers = [
+        (8, 5, 240),
+        (4, 3, 180),
+        (2, 2, 120),
+    ]
     compacted: Dict[str, Any] = {}
-    for source_name, content in raw_files_data.items():
-        if isinstance(content, list) and len(content) > max_records_per_source:
-            compacted[source_name] = {
-                "_truncated": True,
-                "total_records": len(content),
-                "sample_head": content[:15],
-                "sample_tail": content[-10:],
-            }
-        else:
-            compacted[source_name] = content
+    for head_n, tail_n, max_str in tiers:
+        compacted = {}
+        limit = head_n + tail_n
+        for source_name, content in raw_files_data.items():
+            if isinstance(content, list) and len(content) > limit:
+                compacted[source_name] = {
+                    "_truncated": True,
+                    "total_records": len(content),
+                    "sample_head": _truncate_value(content[:head_n], max_str),
+                    "sample_tail": _truncate_value(content[-tail_n:], max_str),
+                }
+            else:
+                compacted[source_name] = _truncate_value(content, max_str)
+        if len(json.dumps(compacted, separators=(",", ":"), default=str)) <= max_total_chars:
+            return compacted
     return compacted
 
 
@@ -70,10 +90,10 @@ INCIDENT CONTEXT:
 - Timezone/Clock Skew: {preprocessed['clock_skew_notes']}
 
 AVAILABLE EVIDENCE INVENTORY:
-{json.dumps(evidence_manifest, indent=2)}
+{json.dumps(evidence_manifest, separators=(",", ":"))}
 
 RAW TELEMETRY DATA:
-{json.dumps(compacted_raw, indent=2)}
+{json.dumps(compacted_raw, separators=(",", ":"), default=str)}
 
 INSTRUCTIONS:
 1. Provide a concise, highly informative summary for each item in `available_evidence` using its assigned `evidence_id`.

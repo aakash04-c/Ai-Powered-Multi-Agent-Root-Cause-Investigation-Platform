@@ -1,3 +1,5 @@
+from datetime import datetime
+from decimal import Decimal
 import logging
 import threading
 import uuid
@@ -22,6 +24,25 @@ _active_runs_lock = threading.Lock()
 _active_runs: Dict[str, str] = {}
 _run_errors: Dict[str, str] = {}
 _latest_results: Dict[str, Dict[str, Any]] = {}
+
+
+def _json_safe(value: Any) -> Any:
+    """Recursively convert LangGraph/Python objects (e.g. Send, UUID, datetime) to JSON-safe types."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_json_safe(item) for item in value]
+    if hasattr(value, "node") and hasattr(value, "arg"):
+        return {"node": str(value.node), "arg": _json_safe(value.arg)}
+    return str(value)
 
 
 def _fetch_aggregated_report(db: Session, incident_id_str: str) -> Optional[Dict[str, Any]]:
@@ -193,6 +214,10 @@ def trigger_investigation(
         "current_batch": 0,
         "aggregation_status": None,
         "aggregation_error": None,
+        "contradiction_status": None,
+        "contradiction_error": None,
+        "top_ranked_hypotheses": [],
+        "ranked_hypotheses": [],
         "hypothesis_findings": [RESET_SENTINEL],
         "api_limit_warnings": [RESET_SENTINEL],
         "status": "received",
@@ -286,6 +311,9 @@ def get_investigation_state(
                         "orchestration_error": None,
                         "aggregation_status": None,
                         "aggregation_error": None,
+                        "contradiction_status": None,
+                        "contradiction_error": None,
+                        "top_ranked_hypotheses": [],
                         "api_limit_warnings": [],
                         "is_running": True,
                         "run_error": run_error,
@@ -314,6 +342,9 @@ def get_investigation_state(
                     "orchestration_error": saved_state.get("orchestration_error"),
                     "aggregation_status": saved_state.get("aggregation_status"),
                     "aggregation_error": saved_state.get("aggregation_error"),
+                    "contradiction_status": saved_state.get("contradiction_status"),
+                    "contradiction_error": saved_state.get("contradiction_error"),
+                    "top_ranked_hypotheses": saved_state.get("top_ranked_hypotheses", []),
                     "api_limit_warnings": saved_state.get("api_limit_warnings", []),
                     "is_running": is_running,
                     "run_error": run_error,
@@ -325,7 +356,7 @@ def get_investigation_state(
                     "step": metadata.get("step"),
                     "source": metadata.get("source"),
                     "checkpointer_active": True,
-                    "state_snapshot": saved_state,
+                    "state_snapshot": _json_safe(saved_state),
                     "aggregated_report": agg_report_for_state,
                 }
         except Exception as exc:
@@ -351,6 +382,9 @@ def get_investigation_state(
             "orchestration_error": cached_state.get("orchestration_error"),
             "aggregation_status": cached_state.get("aggregation_status"),
             "aggregation_error": cached_state.get("aggregation_error"),
+            "contradiction_status": cached_state.get("contradiction_status"),
+            "contradiction_error": cached_state.get("contradiction_error"),
+            "top_ranked_hypotheses": cached_state.get("top_ranked_hypotheses", []),
             "api_limit_warnings": cached_state.get("api_limit_warnings", []),
             "is_running": is_running,
             "run_error": run_error,
@@ -360,7 +394,7 @@ def get_investigation_state(
             "step": None,
             "source": "in_memory_cache",
             "checkpointer_active": checkpointer is not None,
-            "state_snapshot": cached_state,
+            "state_snapshot": _json_safe(cached_state),
             "aggregated_report": cached_agg_report,
         }
 
@@ -373,6 +407,9 @@ def get_investigation_state(
         "orchestration_error": None,
         "aggregation_status": None,
         "aggregation_error": None,
+        "contradiction_status": None,
+        "contradiction_error": None,
+        "top_ranked_hypotheses": [],
         "api_limit_warnings": [],
         "is_running": is_running,
         "run_error": run_error,

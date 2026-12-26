@@ -43,4 +43,8 @@ class InvestigationState(TypedDict, total=False):
     remaining_token_budget: int
     aggregation_status: Optional[str]
     aggregation_error: Optional[str]
+    contradiction_status: Optional[str]
+    contradiction_error: Optional[str]
+    top_ranked_hypotheses: List[Dict[str, Any]]
+    ranked_hypotheses: List[Dict[str, Any]]
     api_limit_warnings: Annotated[List[Any], _resettable_list_reducer]

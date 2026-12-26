@@ -38,6 +38,10 @@ def receive_incident (state:dict)-> dict:
         "current_batch": 0,
         "aggregation_status": None,
         "aggregation_error": None,
+        "contradiction_status": None,
+        "contradiction_error": None,
+        "top_ranked_hypotheses": [],
+        "ranked_hypotheses": [],
         "hypothesis_findings": [RESET_SENTINEL],
         "api_limit_warnings": [RESET_SENTINEL],
         "status":"received",
@@ -421,3 +425,56 @@ def merge_findings(state: dict) -> dict:
         "failed_tasks": failed,
         "orchestration_status": orch_status,
     }
+
+
+# NODE 11: Contradiction & Hypothesis Ranking Subgraph
+from app.workflow.contradiction_agent import run_contradiction_agent_nodes
+
+
+def contradiction_agent(state: dict) -> dict:
+    """Challenge consolidated hypotheses with RAG + ID/timeline checks and rank Top 3."""
+    incident_id = str(state.get("incident_id") or "").strip()
+    if not incident_id:
+        return {
+            "contradiction_status": "FAILED",
+            "contradiction_error": "Missing incident_id for contradiction analysis.",
+            "top_ranked_hypotheses": [],
+            "ranked_hypotheses": [],
+        }
+
+    incident = state.get("incident") if isinstance(state.get("incident"), dict) else {}
+    incident_window = {
+        "started_at": incident.get("started_at"),
+        "ended_at": incident.get("ended_at"),
+    }
+
+    try:
+        result = run_contradiction_agent_nodes(
+            incident_id=incident_id,
+            incident_window=incident_window,
+        )
+    except Exception as exc:
+        err_str = str(exc)
+        out: dict = {
+            "contradiction_status": "FAILED",
+            "contradiction_error": err_str,
+            "top_ranked_hypotheses": [],
+            "ranked_hypotheses": [],
+        }
+        if is_rate_limit_error(err_str):
+            out["api_limit_warnings"] = [format_rate_limit_notice("Contradiction Agent", err_str)]
+        return out
+
+    sub_status = str(result.get("status") or "FAILED").upper()
+    sub_errors = [str(e) for e in (result.get("errors") or []) if str(e).strip()]
+    warnings = list(result.get("api_limit_warnings") or [])
+
+    out = {
+        "contradiction_status": sub_status,
+        "contradiction_error": "; ".join(sub_errors) if sub_status == "FAILED" and sub_errors else None,
+        "top_ranked_hypotheses": list(result.get("top_hypotheses") or []),
+        "ranked_hypotheses": list(result.get("ranked_hypotheses") or []),
+    }
+    if warnings:
+        out["api_limit_warnings"] = warnings
+    return out
