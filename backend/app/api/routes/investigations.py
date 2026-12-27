@@ -45,6 +45,14 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
+def clear_incident_cache(incident_id_str: str) -> None:
+    """Remove any in-memory run state cached for a deleted incident."""
+    with _active_runs_lock:
+        _active_runs.pop(incident_id_str, None)
+        _run_errors.pop(incident_id_str, None)
+        _latest_results.pop(incident_id_str, None)
+
+
 def _fetch_aggregated_report(db: Session, incident_id_str: str) -> Optional[Dict[str, Any]]:
     """Safely read the latest consolidated RCA report from aggregated_rca_reports."""
     try:

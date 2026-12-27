@@ -44,7 +44,21 @@ class EvidenceResponse(BaseModel):
     payload: Dict[str, Any]
 
 
+class EvidenceUpdate(BaseModel):
+    evidence_type: str = Field(min_length=1, max_length=50)
+
+
 class EvidenceBatchResponse(BaseModel):
     inserted_count: int
+    updated_count: int = 0
     skipped_count: int
     items: List[EvidenceResponse]
+
+
+class EvidenceReclassifyResponse(BaseModel):
+    updated_count: int
+    items: List[EvidenceResponse]
+
+
+class EvidenceDeleteResponse(BaseModel):
+    deleted_count: int

@@ -1,9 +1,10 @@
-from typing import List
+from typing import Any, Dict, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.routes.investigations import clear_incident_cache
 from app.db.database import get_db
 from app.db import repositories
 from app.schemas.incident import IncidentCreate, IncidentResponse
@@ -55,3 +56,23 @@ def get_incident(
             detail=f"Incident '{incident_id}' not found",
         )
     return incident
+
+
+@router.delete(
+    "/{incident_id}",
+    response_model=Dict[str, Any],
+    status_code=status.HTTP_200_OK,
+    summary="Delete an incident and all associated evidence and investigation state",
+)
+def delete_incident(
+    incident_id: UUID,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    deleted = repositories.delete_incident(db, incident_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident '{incident_id}' not found",
+        )
+    clear_incident_cache(str(incident_id))
+    return {"deleted": True, "incident_id": str(incident_id)}
