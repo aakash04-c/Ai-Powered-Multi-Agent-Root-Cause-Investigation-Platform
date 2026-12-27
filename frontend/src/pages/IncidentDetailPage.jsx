@@ -7,6 +7,7 @@ import EvidenceTab from "../components/EvidenceTab";
 import IdPill from "../components/IdPill";
 import OverviewTab from "../components/OverviewTab";
 import PipelineTab from "../components/PipelineTab";
+import ReviewTab from "../components/ReviewTab";
 import {
   EmptyState,
   ErrorBanner,
@@ -23,6 +24,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "evidence", label: "Evidence" },
   { id: "pipeline", label: "Investigation Pipeline" },
+  { id: "review", label: "Review" },
   { id: "state", label: "Investigation State" },
 ];
 
@@ -200,6 +202,16 @@ export default function IncidentDetailPage() {
           incidentId={incident.incident_id}
           stateData={stateData}
           onInvestigationComplete={loadState}
+        />
+      )}
+
+      {activeTab === "review" && (
+        <ReviewTab
+          incidentId={incident.incident_id}
+          stateData={stateData}
+          loading={stateLoading}
+          error={stateError}
+          onRefresh={loadState}
         />
       )}
 
