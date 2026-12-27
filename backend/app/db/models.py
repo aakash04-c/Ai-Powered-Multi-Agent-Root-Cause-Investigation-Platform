@@ -194,3 +194,67 @@ class EvidenceChunk(Base):
         Index("idx_chunks_service", "incident_id", "service"),
     )
 
+
+class PostmortemReport(Base):
+    __tablename__ = "postmortem_reports"
+
+    report_id = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    incident_id = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incidents.incident_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    review_status = mapped_column(String(20), nullable=False)
+    approved_hypothesis_id = mapped_column(String(64), nullable=True)
+    root_cause_title = mapped_column(Text, nullable=True)
+    investigation_summary = mapped_column(Text, nullable=True)
+    evaluation_summary = mapped_column(Text, nullable=True)
+    confidence_score = mapped_column(Numeric(5, 4), nullable=True)
+    verdict = mapped_column(String(30), nullable=True)
+    score_breakdown = mapped_column(JSONB, nullable=True)
+    validation_summary = mapped_column(JSONB, nullable=True)
+    claims_verified = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    claims_contradicted = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    supporting_evidence_ids = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    contradicting_evidence_ids = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    evidence_gaps = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    reviewer_notes = mapped_column(Text, nullable=True)
+    report_markdown = mapped_column(Text, nullable=True)
+    reviewed_at = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("NOW()")
+    )
+    created_at = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("NOW()")
+    )
+    updated_at = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("NOW()")
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "review_status IN ('APPROVED', 'REJECTED')",
+            name="postmortem_review_status_check",
+        ),
+        CheckConstraint(
+            "confidence_score IS NULL OR confidence_score BETWEEN 0 AND 1",
+            name="postmortem_confidence_check",
+        ),
+        Index("idx_postmortem_incident_status", "incident_id", "review_status"),
+    )
+
