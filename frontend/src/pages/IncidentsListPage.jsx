@@ -1,8 +1,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
-import { listIncidents } from "../api/client";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import { deleteIncident, listIncidents } from "../api/client";
 import IdPill from "../components/IdPill";
 import {
   IncidentStatusBadge,
@@ -66,6 +75,32 @@ export default function IncidentsListPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteNotice, setDeleteNotice] = useState("");
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    setDeleteNotice("");
+
+    try {
+      await deleteIncident(deleteTarget.incident_id);
+      const removedTitle = deleteTarget.title || deleteTarget.incident_id;
+      setIncidents((prev) =>
+        prev.filter((item) => item.incident_id !== deleteTarget.incident_id)
+      );
+      setDeleteTarget(null);
+      setDeleteNotice(`Deleted incident "${removedTitle}".`);
+    } catch (err) {
+      setDeleteError(err.message || "Unable to delete incident.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchPage = useCallback(async (targetOffset) => {
     setLoading(true);
@@ -199,6 +234,28 @@ export default function IncidentsListPage() {
         <ErrorBanner error={error} onRetry={() => fetchPage(offset)} />
       )}
 
+      {deleteError && <ErrorBanner error={deleteError} />}
+
+      {deleteNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] text-success"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={15} className="shrink-0" />
+            <span>{deleteNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteNotice("")}
+            aria-label="Dismiss notification"
+            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingState message="Loading incident records..." />
       ) : incidents.length === 0 && !error ? (
@@ -224,6 +281,7 @@ export default function IncidentsListPage() {
                   <th className="w-28 px-3 py-2">Status</th>
                   <th className="w-40 px-3 py-2">Start Time</th>
                   <th className="w-40 px-3 py-2">Date Created</th>
+                  <th className="w-16 px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
 
@@ -267,6 +325,24 @@ export default function IncidentsListPage() {
                     <td className="whitespace-nowrap px-3 py-2 font-mono text-[12px] text-muted">
                       {formatDateTime(inc.created_at)}
                     </td>
+
+                    <td
+                      className="px-3 py-2 text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget(inc);
+                        }}
+                        title="Delete incident"
+                        aria-label={`Delete incident ${inc.title || inc.incident_id}`}
+                        className="inline-flex items-center justify-center rounded-[4px] border border-border bg-surface p-1.5 text-muted hover:border-danger-border hover:bg-danger-bg hover:text-danger cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -301,6 +377,85 @@ export default function IncidentsListPage() {
               >
                 <span>Next</span>
                 <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "rgba(32, 38, 45, 0.35)" }}
+          onClick={() => {
+            if (!deleting) setDeleteTarget(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm incident deletion"
+            className="w-full max-w-md rounded-lg border border-border bg-surface p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-ink">
+                  Delete incident?
+                </h3>
+                <p className="mt-1 text-sm text-muted">
+                  This will permanently remove{" "}
+                  <span className="font-medium text-ink">
+                    {deleteTarget.title || "this incident"}
+                  </span>
+                  , along with all uploaded evidence, chunks, and investigation state.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                aria-label="Close dialog"
+                className="p-1 text-muted hover:text-ink disabled:opacity-50 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="mt-3 rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-muted break-all">
+              {deleteTarget.incident_id}
+            </p>
+
+            {deleteError && (
+              <p className="mt-3 text-xs text-danger">{deleteError}</p>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-md border border-border bg-surface px-3.5 py-2 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={14} />
+                    Delete Incident
+                  </>
+                )}
               </button>
             </div>
           </div>
