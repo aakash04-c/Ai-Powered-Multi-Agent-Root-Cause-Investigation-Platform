@@ -1,15 +1,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileText,
   Loader2,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
-import { listEvidence, uploadEvidence } from "../api/client";
+import {
+  deleteEvidenceBySource,
+  deleteEvidenceItem,
+  listEvidence,
+  reclassifyEvidenceBySource,
+  reclassifyEvidenceItem,
+  uploadEvidence,
+} from "../api/client";
 import IdPill from "./IdPill";
 import EvidenceDrawer from "./EvidenceDrawer";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
@@ -64,11 +74,19 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
   const [pendingFiles, setPendingFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [busyKey, setBusyKey] = useState(null);
+  const [confirmDeleteFile, setConfirmDeleteFile] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [actionNotice, setActionNotice] = useState(null);
 
   useEffect(() => {
     setPendingFiles([]);
     setSelectedFile(null);
     setSelectedItem(null);
+    setConfirmDeleteFile(null);
+    setActionError(null);
+    setActionNotice(null);
+    setUploadResult(null);
     setOffset(0);
   }, [incidentId]);
 
@@ -151,16 +169,16 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
         pendingFiles.map((entry) => entry.file),
         {
           deduplicate,
+          updateOnTypeChange: true,
           evidenceTypes: pendingFiles.map((entry) => entry.fileType),
         }
       );
       const added = res.inserted_count ?? 0;
+      const updated = res.updated_count ?? 0;
       const skipped = res.skipped_count ?? 0;
-      setUploadResult(
-        `${added} added, ${skipped} ${
-          skipped === 1 ? "duplicate" : "duplicates"
-        } skipped`
-      );
+      setUploadResult({ added, updated, skipped });
+      setActionNotice(null);
+      setActionError(null);
       setPendingFiles([]);
       setOffset(0);
       await fetchEvidence(0);
@@ -179,6 +197,106 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
     setDragging(false);
     if (uploading) return;
     handleStageFiles(e.dataTransfer.files);
+  };
+
+  const handleReclassifyFile = async (sourceName, nextType) => {
+    if (!nextType || busyKey) return;
+    setBusyKey(`file:${sourceName}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await reclassifyEvidenceBySource(incidentId, sourceName, nextType);
+      const label =
+        EVIDENCE_TYPE_OPTIONS.find((opt) => opt.value === nextType)?.label || nextType;
+      setActionNotice(
+        `Re-classified ${res.updated_count} ${
+          res.updated_count === 1 ? "record" : "records"
+        } in ${sourceName} as ${label}.`
+      );
+      await fetchEvidence(offset);
+      if (onEvidenceUploaded) onEvidenceUploaded();
+    } catch (err) {
+      setActionError(err.message || `Unable to re-classify ${sourceName}`);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDeleteFile = async (sourceName) => {
+    if (busyKey) return;
+    setBusyKey(`delete-file:${sourceName}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await deleteEvidenceBySource(incidentId, sourceName);
+      setConfirmDeleteFile(null);
+      if (selectedFile === sourceName) setSelectedFile(null);
+      if (selectedItem?.source_name === sourceName) setSelectedItem(null);
+      setActionNotice(
+        `Deleted ${res.deleted_count} ${
+          res.deleted_count === 1 ? "record" : "records"
+        } from ${sourceName}.`
+      );
+      await fetchEvidence(0);
+      setOffset(0);
+      if (onEvidenceUploaded) onEvidenceUploaded();
+    } catch (err) {
+      setActionError(err.message || `Unable to delete ${sourceName}`);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleReclassifyItem = async (item, nextType) => {
+    if (!nextType || nextType === item.evidence_type || busyKey) return;
+    setBusyKey(`item:${item.evidence_id}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const updated = await reclassifyEvidenceItem(
+        incidentId,
+        item.evidence_id,
+        nextType
+      );
+      setItems((prev) =>
+        prev.map((row) =>
+          row.evidence_id === updated.evidence_id ? updated : row
+        )
+      );
+      if (selectedItem?.evidence_id === updated.evidence_id) {
+        setSelectedItem(updated);
+      }
+      const label =
+        EVIDENCE_TYPE_OPTIONS.find((opt) => opt.value === nextType)?.label || nextType;
+      setActionNotice(`Record re-classified as ${label}.`);
+      if (onEvidenceUploaded) onEvidenceUploaded();
+    } catch (err) {
+      setActionError(err.message || "Unable to re-classify evidence record");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDeleteItem = async (item) => {
+    if (busyKey) return;
+    setBusyKey(`delete-item:${item.evidence_id}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      await deleteEvidenceItem(incidentId, item.evidence_id);
+      setItems((prev) =>
+        prev.filter((row) => row.evidence_id !== item.evidence_id)
+      );
+      if (selectedItem?.evidence_id === item.evidence_id) {
+        setSelectedItem(null);
+      }
+      setActionNotice("Deleted 1 evidence record.");
+      if (onEvidenceUploaded) onEvidenceUploaded();
+    } catch (err) {
+      setActionError(err.message || "Unable to delete evidence record");
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const hasPrev = offset > 0;
@@ -369,14 +487,76 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
           </div>
         )}
 
-        {uploadResult && (
-          <div className="mt-3 pt-2.5 border-t border-border text-[12px] font-medium text-success">
-            {uploadResult}
-          </div>
-        )}
+        {uploadResult && (() => {
+          const { added, updated, skipped } = uploadResult;
+          const isOnlySkipped = skipped > 0 && added === 0 && updated === 0;
+          const parts = [
+            `${added} added`,
+            ...(updated > 0 ? [`${updated} updated`] : []),
+            `${skipped} ${skipped === 1 ? "duplicate" : "duplicates"} skipped`,
+          ];
+          return (
+            <div
+              role="status"
+              className={`mt-3 flex items-start justify-between gap-3 rounded-[6px] border px-3.5 py-2.5 text-[13px] ${
+                isOnlySkipped
+                  ? "bg-warning-bg border-warning-border text-warning"
+                  : "bg-success-bg border-success-border text-success"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {isOnlySkipped ? (
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                ) : (
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                )}
+                <div>
+                  <div className="font-semibold">
+                    {parts.join(" · ")}
+                  </div>
+                  {isOnlySkipped && (
+                    <div className="mt-0.5 text-[12px] opacity-90">
+                      Matching records already exist with the same category. Change a file&apos;s category below, delete it, or uncheck &ldquo;Skip duplicate files&rdquo; to re-import.
+                    </div>
+                  )}
+                  {!isOnlySkipped && updated > 0 && (
+                    <div className="mt-0.5 text-[12px] opacity-90">
+                      Existing duplicate records were re-normalized to match the newly selected category.
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUploadResult(null)}
+                aria-label="Dismiss upload summary"
+                className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          );
+        })()}
       </div>
 
       {uploadError && <ErrorBanner error={uploadError} />}
+      {actionError && <ErrorBanner error={actionError} />}
+      {actionNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-success-border bg-success-bg px-3.5 py-2 text-[12px] font-medium text-success"
+        >
+          <span>{actionNotice}</span>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            aria-label="Dismiss notification"
+            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {error && (
         <ErrorBanner error={error} onRetry={() => fetchEvidence(offset)} />
       )}
@@ -395,39 +575,111 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
             <span>Click a file to view normalized records</span>
           </div>
           <div className="divide-y divide-border">
-            {groupedFiles.map((fileGroup) => (
-              <button
-                key={fileGroup.fileName}
-                type="button"
-                onClick={() => setSelectedFile(fileGroup.fileName)}
-                className="w-full text-left px-4 py-3 hover:bg-bg flex items-center justify-between gap-4 cursor-pointer transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2 rounded-[4px] bg-bg border border-border text-accent shrink-0">
-                    <FileText size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-ink truncate">
-                      {fileGroup.fileName}
-                    </div>
-                    <div className="text-[12px] text-muted font-mono truncate">
-                      {fileGroup.evidenceTypes.join(", ") || "generic"}
-                    </div>
-                  </div>
-                </div>
+            {groupedFiles.map((fileGroup) => {
+              const singleType =
+                fileGroup.evidenceTypes.length === 1
+                  ? fileGroup.evidenceTypes[0]
+                  : "";
+              const isConfirming = confirmDeleteFile === fileGroup.fileName;
+              const isFileBusy =
+                busyKey === `file:${fileGroup.fileName}` ||
+                busyKey === `delete-file:${fileGroup.fileName}`;
 
-                <div className="flex items-center gap-4 shrink-0 text-[12px]">
-                  <span className="px-2 py-0.5 rounded-[4px] bg-surface-muted border border-border font-mono text-ink">
-                    {fileGroup.records.length}{" "}
-                    {fileGroup.records.length === 1 ? "record" : "records"}
-                  </span>
-                  <span className="text-muted font-mono hidden sm:inline">
-                    {formatDateTime(fileGroup.latestIngestedAt)}
-                  </span>
-                  <ChevronRight size={16} className="text-muted" />
+              return (
+                <div
+                  key={fileGroup.fileName}
+                  className="px-4 py-3 hover:bg-bg flex flex-wrap items-center justify-between gap-3 transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFile(fileGroup.fileName)}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <div className="p-2 rounded-[4px] bg-bg border border-border text-accent shrink-0">
+                      <FileText size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-ink truncate">
+                        {fileGroup.fileName}
+                      </div>
+                      <div className="text-[12px] text-muted font-mono truncate">
+                        {fileGroup.evidenceTypes.join(", ") || "generic"}
+                        {" · "}
+                        {fileGroup.records.length}{" "}
+                        {fileGroup.records.length === 1 ? "record" : "records"}
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0 text-[12px]">
+                    <select
+                      aria-label={`Change category for ${fileGroup.fileName}`}
+                      disabled={isFileBusy || Boolean(busyKey)}
+                      value={singleType}
+                      onChange={(e) =>
+                        handleReclassifyFile(fileGroup.fileName, e.target.value)
+                      }
+                      className="px-2 py-1 text-[12px] text-ink bg-surface border border-border-strong rounded-[4px] focus:outline-none focus:border-accent disabled:opacity-60 cursor-pointer"
+                    >
+                      {!singleType && (
+                        <option value="" disabled>
+                          Mixed types
+                        </option>
+                      )}
+                      {EVIDENCE_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {isConfirming ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isFileBusy}
+                          onClick={() => handleDeleteFile(fileGroup.fileName)}
+                          className="px-2 py-1 rounded-[4px] bg-danger text-white text-[12px] font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                        >
+                          {isFileBusy ? "Deleting..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isFileBusy}
+                          onClick={() => setConfirmDeleteFile(null)}
+                          className="px-2 py-1 rounded-[4px] border border-border bg-surface text-muted text-[12px] hover:text-ink cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={Boolean(busyKey)}
+                        onClick={() => setConfirmDeleteFile(fileGroup.fileName)}
+                        title={`Delete all records from ${fileGroup.fileName}`}
+                        aria-label={`Delete ${fileGroup.fileName}`}
+                        className="p-1.5 rounded-[4px] border border-border bg-surface text-muted hover:text-danger hover:border-danger-border hover:bg-danger-bg disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+
+                    <span className="text-muted font-mono hidden md:inline ml-1">
+                      {formatDateTime(fileGroup.latestIngestedAt)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFile(fileGroup.fileName)}
+                      aria-label={`Open ${fileGroup.fileName}`}
+                      className="p-1 text-muted hover:text-ink cursor-pointer"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
 
           {(hasPrev || hasNext) && (
@@ -484,45 +736,94 @@ export default function EvidenceTab({ incidentId, onEvidenceUploaded }) {
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-border bg-surface-muted text-[12px] font-medium text-muted">
-                  <th className="py-2 px-3 w-36">Evidence Type</th>
+                  <th className="py-2 px-3 w-40">Evidence Type</th>
                   <th className="py-2 px-3 w-40">Source</th>
                   <th className="py-2 px-3 w-36">Source Record ID</th>
                   <th className="py-2 px-3 w-40">Event Time</th>
                   <th className="py-2 px-3">Evidence Excerpt</th>
                   <th className="py-2 px-3 w-24 text-right">Reliability Score</th>
+                  <th className="py-2 px-3 w-12 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-[13px]">
-                {activeFileGroup.records.map((item) => (
-                  <tr
-                    key={item.evidence_id}
-                    onClick={() => setSelectedItem(item)}
-                    className="hover:bg-bg cursor-pointer"
-                  >
-                    <td className="py-2 px-3 font-mono text-[12px] text-ink whitespace-nowrap">
-                      {item.evidence_type}
-                    </td>
-                    <td className="py-2 px-3 text-muted truncate max-w-[160px]">
-                      {item.source_name || item.source_type || "—"}
-                    </td>
-                    <td className="py-2 px-3">
-                      {item.source_record_id ? (
-                        <IdPill id={item.source_record_id} short={false} />
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td className="py-2 px-3 font-mono text-[12px] text-muted whitespace-nowrap">
-                      {formatDateTime(item.event_time)}
-                    </td>
-                    <td className="py-2 px-3 text-muted max-w-md truncate">
-                      {item.excerpt || "—"}
-                    </td>
-                    <td className="py-2 px-3 font-mono text-[12px] text-ink text-right">
-                      {formatScore(item.reliability_score)}
-                    </td>
-                  </tr>
-                ))}
+                {activeFileGroup.records.map((item) => {
+                  const isRowBusy =
+                    busyKey === `item:${item.evidence_id}` ||
+                    busyKey === `delete-item:${item.evidence_id}`;
+                  return (
+                    <tr
+                      key={item.evidence_id}
+                      onClick={() => setSelectedItem(item)}
+                      className="hover:bg-bg cursor-pointer"
+                    >
+                      <td
+                        className="py-2 px-3 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <select
+                          aria-label={`Evidence type for ${item.evidence_id}`}
+                          disabled={isRowBusy || Boolean(busyKey)}
+                          value={item.evidence_type}
+                          onChange={(e) =>
+                            handleReclassifyItem(item, e.target.value)
+                          }
+                          className="px-2 py-1 text-[12px] font-mono text-ink bg-surface border border-border rounded-[4px] focus:outline-none focus:border-accent disabled:opacity-60 cursor-pointer"
+                        >
+                          {!EVIDENCE_TYPE_OPTIONS.some(
+                            (opt) => opt.value === item.evidence_type
+                          ) && (
+                            <option value={item.evidence_type}>
+                              {item.evidence_type}
+                            </option>
+                          )}
+                          {EVIDENCE_TYPE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-2 px-3 text-muted truncate max-w-[160px]">
+                        {item.source_name || item.source_type || "—"}
+                      </td>
+                      <td className="py-2 px-3">
+                        {item.source_record_id ? (
+                          <IdPill id={item.source_record_id} short={false} />
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[12px] text-muted whitespace-nowrap">
+                        {formatDateTime(item.event_time)}
+                      </td>
+                      <td className="py-2 px-3 text-muted max-w-md truncate">
+                        {item.excerpt || "—"}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[12px] text-ink text-right">
+                        {formatScore(item.reliability_score)}
+                      </td>
+                      <td
+                        className="py-2 px-3 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          disabled={isRowBusy || Boolean(busyKey)}
+                          onClick={() => handleDeleteItem(item)}
+                          title="Delete evidence record"
+                          aria-label={`Delete evidence ${item.evidence_id}`}
+                          className="p-1 rounded-[4px] text-muted hover:text-danger hover:bg-danger-bg disabled:opacity-50 cursor-pointer"
+                        >
+                          {isRowBusy ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

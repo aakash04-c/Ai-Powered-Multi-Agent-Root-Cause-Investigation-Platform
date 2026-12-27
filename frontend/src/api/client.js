@@ -149,6 +149,12 @@ export async function getIncident(incidentId) {
   });
 }
 
+export async function deleteIncident(incidentId) {
+  return request(`/api/incidents/${encodeURIComponent(incidentId)}`, {
+    method: "DELETE",
+  });
+}
+
 export async function listEvidence(incidentId, { limit = 100, offset = 0 } = {}) {
   const safeLimit = Math.min(Math.max(1, Number(limit) || 100), 200);
   const safeOffset = Math.max(0, Number(offset) || 0);
@@ -166,7 +172,7 @@ export async function listEvidence(incidentId, { limit = 100, offset = 0 } = {})
 export async function uploadEvidence(
   incidentId,
   files,
-  { deduplicate = true, evidenceTypes = null } = {}
+  { deduplicate = true, updateOnTypeChange = true, evidenceTypes = null } = {}
 ) {
   const formData = new FormData();
   for (const file of files) {
@@ -179,6 +185,7 @@ export async function uploadEvidence(
   }
   const params = new URLSearchParams({
     deduplicate: deduplicate ? "true" : "false",
+    update_on_type_change: updateOnTypeChange ? "true" : "false",
   });
   const result = await request(
     `/api/incidents/${encodeURIComponent(incidentId)}/evidence?${params.toString()}`,
@@ -189,11 +196,65 @@ export async function uploadEvidence(
   );
   return {
     inserted_count: result?.inserted_count ?? 0,
+    updated_count: result?.updated_count ?? 0,
     skipped_count: result?.skipped_count ?? 0,
     items: Array.isArray(result?.items)
       ? result.items.map(normalizeEvidenceItem)
       : [],
   };
+}
+
+export async function reclassifyEvidenceItem(
+  incidentId,
+  evidenceId,
+  evidenceType
+) {
+  const item = await request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/evidence/${encodeURIComponent(evidenceId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ evidence_type: evidenceType }),
+    }
+  );
+  return normalizeEvidenceItem(item);
+}
+
+export async function reclassifyEvidenceBySource(
+  incidentId,
+  sourceName,
+  evidenceType
+) {
+  const params = new URLSearchParams({ source_name: sourceName });
+  const result = await request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/evidence?${params.toString()}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ evidence_type: evidenceType }),
+    }
+  );
+  return {
+    updated_count: result?.updated_count ?? 0,
+    items: Array.isArray(result?.items)
+      ? result.items.map(normalizeEvidenceItem)
+      : [],
+  };
+}
+
+export async function deleteEvidenceItem(incidentId, evidenceId) {
+  return request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/evidence/${encodeURIComponent(evidenceId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function deleteEvidenceBySource(incidentId, sourceName) {
+  const params = new URLSearchParams({ source_name: sourceName });
+  return request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/evidence?${params.toString()}`,
+    { method: "DELETE" }
+  );
 }
 
 export async function runInvestigation(incidentId, { background = true } = {}) {
