@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes import evidence as evidence_route
+from app.api.routes import incidents as incidents_route
 from app.db.database import get_db
 from app.main import app
 from app.services.evidence_normalizer import (
@@ -172,7 +173,10 @@ def test_upload_route_dispatches_per_file_types(monkeypatch):
     def fake_get_incident(db, iid):
         return SimpleNamespace(incident_id=iid)
 
-    def fake_create_batch(db, iid, items, deduplicate=True):
+    def fake_upsert_batch(
+        db, iid, entries, deduplicate=True, update_on_type_change=True
+    ):
+        items = [it for it, _ in entries]
         captured.extend(items)
         now = datetime.now(timezone.utc)
         created = [
@@ -184,11 +188,11 @@ def test_upload_route_dispatches_per_file_types(monkeypatch):
             )
             for item in items
         ]
-        return created, 0
+        return created, [], 0
 
     app.dependency_overrides[get_db] = fake_get_db
     monkeypatch.setattr(evidence_route.repositories, "get_incident", fake_get_incident)
-    monkeypatch.setattr(evidence_route.repositories, "create_evidence_batch", fake_create_batch)
+    monkeypatch.setattr(evidence_route.repositories, "upsert_evidence_batch", fake_upsert_batch)
 
     try:
         client = TestClient(app)
@@ -227,5 +231,175 @@ def test_upload_route_dispatches_per_file_types(monkeypatch):
             data={"evidence_types": ["not_a_real_type"]},
         )
         assert res_invalid.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_upload_renormalizes_duplicate_on_explicit_type_change(monkeypatch):
+    incident_id = uuid4()
+    seen_args = {}
+
+    def fake_get_db():
+        yield object()
+
+    def fake_get_incident(db, iid):
+        return SimpleNamespace(incident_id=iid)
+
+    def fake_upsert_batch(
+        db, iid, entries, deduplicate=True, update_on_type_change=True
+    ):
+        seen_args["deduplicate"] = deduplicate
+        seen_args["update_on_type_change"] = update_on_type_change
+        seen_args["entries"] = entries
+        now = datetime.now(timezone.utc)
+        updated = [
+            SimpleNamespace(
+                evidence_id=uuid4(),
+                incident_id=iid,
+                ingested_at=now,
+                **item.model_dump(exclude={"incident_id"}),
+            )
+            for item, _ in entries
+        ]
+        return [], updated, 0
+
+    app.dependency_overrides[get_db] = fake_get_db
+    monkeypatch.setattr(evidence_route.repositories, "get_incident", fake_get_incident)
+    monkeypatch.setattr(evidence_route.repositories, "upsert_evidence_batch", fake_upsert_batch)
+
+    try:
+        client = TestClient(app)
+        payload = json.dumps({"issue_key": "INC-4401", "summary": "Crash"}).encode()
+        res = client.post(
+            f"/api/incidents/{incident_id}/evidence?deduplicate=true&update_on_type_change=true",
+            files=[("files", ("jira_tickets.json", io.BytesIO(payload), "application/json"))],
+            data={"evidence_types": ["ticket"]},
+        )
+        assert res.status_code == 201
+        body = res.json()
+        assert body["inserted_count"] == 0
+        assert body["updated_count"] == 1
+        assert body["skipped_count"] == 0
+        assert body["items"][0]["evidence_type"] == "ticket"
+        assert body["items"][0]["source_record_id"] == "INC-4401"
+        assert seen_args["update_on_type_change"] is True
+        assert seen_args["entries"][0][1] is True
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_reclassify_and_delete_evidence_routes(monkeypatch):
+    incident_id = uuid4()
+    ev_id = uuid4()
+    now = datetime.now(timezone.utc)
+    stored = SimpleNamespace(
+        evidence_id=ev_id,
+        incident_id=incident_id,
+        evidence_type="deployment_log",
+        source_type="UPLOAD",
+        source_name="jira_tickets.json",
+        source_record_id=None,
+        event_time=now,
+        ingested_at=now,
+        excerpt="CrashLoopBackOff",
+        original_ref=None,
+        content_hash="abc123",
+        reliability_score=None,
+        payload={
+            "issue_key": "CHG-1893",
+            "summary": "CrashLoopBackOff",
+            "timestamp": "2026-11-18T13:58:00Z",
+        },
+    )
+
+    def fake_get_db():
+        yield object()
+
+    def fake_update_item(db, item, normalized):
+        for k, v in normalized.model_dump(exclude={"incident_id"}).items():
+            setattr(item, k, v)
+        return item
+
+    def fake_update_bulk(db, updates):
+        return [fake_update_item(db, item, norm) for item, norm in updates]
+
+    app.dependency_overrides[get_db] = fake_get_db
+    monkeypatch.setattr(evidence_route.repositories, "get_incident", lambda db, iid: SimpleNamespace(incident_id=iid))
+    monkeypatch.setattr(evidence_route.repositories, "get_evidence", lambda db, eid: stored if eid == ev_id else None)
+    monkeypatch.setattr(evidence_route.repositories, "list_evidence_by_source", lambda db, iid, sn: [stored] if sn == "jira_tickets.json" else [])
+    monkeypatch.setattr(evidence_route.repositories, "update_evidence_item", fake_update_item)
+    monkeypatch.setattr(evidence_route.repositories, "update_evidence_items_bulk", fake_update_bulk)
+    monkeypatch.setattr(evidence_route.repositories, "delete_evidence_item", lambda db, iid, eid: eid == ev_id)
+    monkeypatch.setattr(evidence_route.repositories, "delete_evidence_by_source", lambda db, iid, sn: 5 if sn == "jira_tickets.json" else 0)
+
+    try:
+        client = TestClient(app)
+
+        # Single re-classify -> re-normalizes issue_key into source_record_id!
+        r_patch = client.patch(
+            f"/api/incidents/{incident_id}/evidence/{ev_id}",
+            json={"evidence_type": "ticket"},
+        )
+        assert r_patch.status_code == 200
+        assert r_patch.json()["evidence_type"] == "ticket"
+        assert r_patch.json()["source_record_id"] == "CHG-1893"
+
+        # Invalid category -> 400
+        r_bad = client.patch(
+            f"/api/incidents/{incident_id}/evidence/{ev_id}",
+            json={"evidence_type": "bogus"},
+        )
+        assert r_bad.status_code == 400
+
+        # Bulk re-classify by source
+        r_bulk = client.patch(
+            f"/api/incidents/{incident_id}/evidence?source_name=jira_tickets.json",
+            json={"evidence_type": "generic"},
+        )
+        assert r_bulk.status_code == 200
+        assert r_bulk.json()["updated_count"] == 1
+        assert r_bulk.json()["items"][0]["evidence_type"] == "generic"
+
+        # Delete single
+        r_del_one = client.delete(f"/api/incidents/{incident_id}/evidence/{ev_id}")
+        assert r_del_one.status_code == 200
+        assert r_del_one.json()["deleted_count"] == 1
+
+        # Delete single missing -> 404
+        r_del_miss = client.delete(f"/api/incidents/{incident_id}/evidence/{uuid4()}")
+        assert r_del_miss.status_code == 404
+
+        # Delete by source
+        r_del_src = client.delete(
+            f"/api/incidents/{incident_id}/evidence?source_name=jira_tickets.json"
+        )
+        assert r_del_src.status_code == 200
+        assert r_del_src.json()["deleted_count"] == 5
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_delete_incident_route(monkeypatch):
+    existing_id = uuid4()
+    missing_id = uuid4()
+
+    def fake_get_db():
+        yield object()
+
+    cleared = []
+    app.dependency_overrides[get_db] = fake_get_db
+    monkeypatch.setattr(incidents_route.repositories, "delete_incident", lambda db, iid: iid == existing_id)
+    monkeypatch.setattr(incidents_route, "clear_incident_cache", lambda iid_str: cleared.append(iid_str))
+
+    try:
+        client = TestClient(app)
+
+        r_ok = client.delete(f"/api/incidents/{existing_id}")
+        assert r_ok.status_code == 200
+        assert r_ok.json() == {"deleted": True, "incident_id": str(existing_id)}
+        assert cleared == [str(existing_id)]
+
+        r_404 = client.delete(f"/api/incidents/{missing_id}")
+        assert r_404.status_code == 404
     finally:
         app.dependency_overrides.clear()
