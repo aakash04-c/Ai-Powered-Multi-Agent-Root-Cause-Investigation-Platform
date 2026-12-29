@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
 import { listEvidence } from "../api/client";
+import "./ReviewTab.css";
 
 function getVerdictStyle(verdict) {
   const upper = String(verdict || "").toUpperCase();
@@ -371,7 +372,7 @@ export default function ReviewTab({
   }
 
   return (
-    <div className="space-y-4">
+     <div className="review-tab space-y-4">
       <div className="bg-surface border border-border rounded-[8px] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">

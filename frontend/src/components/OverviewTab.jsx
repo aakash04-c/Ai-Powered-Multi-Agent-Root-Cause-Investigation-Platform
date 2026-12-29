@@ -1,4 +1,5 @@
 
+import { FileText, Activity, Clock3, Database, Server, Layers } from "lucide-react";
 import IdPill from "./IdPill";
 import {
   IncidentStatusBadge,
@@ -7,6 +8,19 @@ import {
 } from "./StatusBadge";
 import { ErrorBanner, LoadingState } from "./StateFeedback";
 import { formatDateTime } from "../utils/format";
+import "./OverviewTab.css";
+
+function DetailCard({ icon: Icon, label, children }) {
+  return (
+    <div className="overview-detail-card">
+      <div className="overview-detail-icon">
+        <Icon size={17} />
+      </div>
+      <span className="overview-detail-label">{label}</span>
+      <div className="overview-detail-value">{children}</div>
+    </div>
+  );
+}
 
 export default function OverviewTab({
   incident,
@@ -16,138 +30,135 @@ export default function OverviewTab({
   onRefreshState,
 }) {
   return (
-    <div className="space-y-4">
-      <section className="bg-surface border border-border rounded-[8px] p-4 space-y-2">
-        <h2 className="text-[13px] font-semibold text-ink">Incident Description</h2>
-        <p className="text-[13px] text-text whitespace-pre-wrap leading-relaxed">
-          {incident.original_text}
-        </p>
-      </section>
-
-      <section className="bg-surface border border-border rounded-[8px] overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-border bg-surface-muted">
-          <h2 className="text-[13px] font-semibold text-ink">
-            Incident Details
-          </h2>
+    <div className="overview-layout">
+      <section className="overview-panel overview-description">
+        <div className="overview-section-heading">
+          <div className="overview-heading-icon">
+            <FileText size={19} />
+          </div>
+          <div>
+            <h2>Incident Description</h2>
+            <p>Original incident report and context</p>
+          </div>
         </div>
-        <table className="w-full border-collapse text-[13px]">
-          <tbody className="divide-y divide-border">
-            <tr>
-              <th className="w-44 py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Incident ID
-              </th>
-              <td className="py-2 px-4">
-                <IdPill id={incident.incident_id} />
-              </td>
-              <th className="w-44 py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Affected Service
-              </th>
-              <td className="py-2 px-4 font-mono text-[12px] text-ink">
-                {incident.affected_service || "—"}
-              </td>
-            </tr>
-            <tr>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Severity Level
-              </th>
-              <td className="py-2 px-4">
-                <SeverityBadge severity={incident.severity} />
-              </td>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Current Status
-              </th>
-              <td className="py-2 px-4">
-                <IncidentStatusBadge status={incident.status} />
-              </td>
-            </tr>
-            <tr>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Start Time
-              </th>
-              <td className="py-2 px-4 font-mono text-[12px] text-muted">
-                {formatDateTime(incident.started_at)}
-              </td>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                End Time
-              </th>
-              <td className="py-2 px-4 font-mono text-[12px] text-muted">
-                {formatDateTime(incident.ended_at)}
-              </td>
-            </tr>
-            <tr>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Date Created
-              </th>
-              <td className="py-2 px-4 font-mono text-[12px] text-muted">
-                {formatDateTime(incident.created_at)}
-              </td>
-              <th className="py-2 px-4 text-left text-[12px] font-medium text-muted bg-surface-muted">
-                Last Updated
-              </th>
-              <td className="py-2 px-4 font-mono text-[12px] text-muted">
-                {formatDateTime(incident.updated_at)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="overview-description-content">
+          {incident.original_text || "No incident description available."}
+        </div>
       </section>
 
-      <section className="bg-surface border border-border rounded-[8px] p-4 space-y-2">
-        <h2 className="text-[13px] font-semibold text-ink">Investigation Workflow</h2>
+      <section className="overview-panel">
+        <div className="overview-section-heading">
+          <div className="overview-heading-icon">
+            <Activity size={19} />
+          </div>
+          <div>
+            <h2>Incident Details</h2>
+            <p>Key information about this incident</p>
+          </div>
+        </div>
+
+        <div className="overview-details-grid">
+          <DetailCard icon={Database} label="Incident ID">
+            <IdPill id={incident.incident_id} />
+          </DetailCard>
+
+          <DetailCard icon={Server} label="Affected Service">
+            {incident.affected_service || "—"}
+          </DetailCard>
+
+          <DetailCard icon={Activity} label="Severity Level">
+            <SeverityBadge severity={incident.severity} />
+          </DetailCard>
+
+          <DetailCard icon={Layers} label="Current Status">
+            <IncidentStatusBadge status={incident.status} />
+          </DetailCard>
+
+          <DetailCard icon={Clock3} label="Start Time">
+            {formatDateTime(incident.started_at)}
+          </DetailCard>
+
+          <DetailCard icon={Clock3} label="End Time">
+            {formatDateTime(incident.ended_at)}
+          </DetailCard>
+
+          <DetailCard icon={Clock3} label="Date Created">
+            {formatDateTime(incident.created_at)}
+          </DetailCard>
+
+          <DetailCard icon={Clock3} label="Last Updated">
+            {formatDateTime(incident.updated_at)}
+          </DetailCard>
+        </div>
+      </section>
+
+      <section className="overview-panel overview-workflow">
+        <div className="overview-section-heading">
+          <div className="overview-heading-icon">
+            <Activity size={19} />
+          </div>
+          <div>
+            <h2>Investigation Workflow</h2>
+            <p>Live workflow and persistence information</p>
+          </div>
+        </div>
 
         {stateLoading ? (
           <LoadingState message="Loading investigation status..." />
         ) : stateError ? (
           <ErrorBanner error={stateError} onRetry={onRefreshState} />
         ) : stateData ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted">
-            <div className="inline-flex items-center gap-2">
-              <span>Workflow Status:</span>
+          <div className="overview-workflow-grid">
+            <div className="overview-workflow-card">
+              <span className="overview-workflow-label">Workflow Status</span>
               <WorkflowStatusBadge status={stateData.status} />
             </div>
+
             {stateData.orchestration_status && (
-              <div className="inline-flex items-center gap-2">
-                <span>Orchestration:</span>
+              <div className="overview-workflow-card">
+                <span className="overview-workflow-label">Orchestration</span>
                 <WorkflowStatusBadge status={stateData.orchestration_status} />
               </div>
             )}
+
             {stateData.aggregation_status && (
-              <div className="inline-flex items-center gap-2">
-                <span>Aggregation:</span>
+              <div className="overview-workflow-card">
+                <span className="overview-workflow-label">Aggregation</span>
                 <WorkflowStatusBadge status={stateData.aggregation_status} />
               </div>
             )}
-            <div className="inline-flex items-center gap-1.5">
-              <span>Thread ID:</span>
+
+            <div className="overview-workflow-card">
+              <span className="overview-workflow-label">Evidence Items</span>
+              <strong>{stateData.evidence_count ?? 0}</strong>
+            </div>
+
+            <div className="overview-workflow-card">
+              <span className="overview-workflow-label">Checkpointer</span>
+              <strong>{stateData.checkpointer_active ? "Active" : "Inactive"}</strong>
+            </div>
+
+            <div className="overview-workflow-card">
+              <span className="overview-workflow-label">State Snapshot</span>
+              <strong>{stateData.state_snapshot ? "Persisted" : "Not yet available"}</strong>
+            </div>
+
+            <div className="overview-workflow-card overview-workflow-wide">
+              <span className="overview-workflow-label">Thread ID</span>
               <IdPill id={stateData.thread_id} short={false} />
             </div>
-            <div>
-              <span>Evidence Items: </span>
-              <span className="font-mono text-ink">
-                {stateData.evidence_count ?? 0}
-              </span>
-            </div>
-            <div>
-              <span>Checkpointer: </span>
-              <span className="text-ink">
-                {stateData.checkpointer_active ? "Active" : "Inactive"}
-              </span>
-            </div>
+
             {stateData.checkpoint_id && (
-              <div className="inline-flex items-center gap-1.5">
-                <span>Checkpoint ID:</span>
+              <div className="overview-workflow-card overview-workflow-wide">
+                <span className="overview-workflow-label">Checkpoint ID</span>
                 <IdPill id={stateData.checkpoint_id} />
               </div>
             )}
-            <div>
-              <span>State Snapshot: </span>
-              <span className="text-ink">
-                {stateData.state_snapshot ? "Persisted" : "Not yet available"}
-              </span>
-            </div>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">No investigation state is available yet.</p>
+          <p className="overview-empty">
+            No investigation state is available yet.
+          </p>
         )}
 
         {Array.isArray(stateData?.api_limit_warnings) &&
@@ -156,6 +167,7 @@ export default function OverviewTab({
               error={`API Limit Reached: ${stateData.api_limit_warnings.join(" | ")}`}
             />
           )}
+
         {stateData?.errors && stateData.errors.length > 0 && (
           <ErrorBanner error={stateData.errors.join("; ")} />
         )}

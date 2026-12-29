@@ -1,7 +1,8 @@
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Database, Activity } from "lucide-react";
 import JsonViewer from "./JsonViewer";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
+import "./StateTab.css";
 
 export default function StateTab({
   incidentId,
@@ -11,40 +12,74 @@ export default function StateTab({
   onRefresh,
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-[12px] text-muted">
-          {stateData && stateData.state_snapshot === null
-            ? "No investigation state is available yet. Run the investigation to generate one."
-            : "Latest saved checkpoint and investigation state."}
+    <div className="state-tab space-y-3">
+      <div className="state-tab-header">
+        <div className="state-tab-info">
+          <div className="state-tab-icon">
+            <Database size={19} />
+          </div>
+
+          <div>
+            <div className="state-tab-heading">
+              Investigation State
+            </div>
+
+            <div className="state-tab-description">
+              {stateData && stateData.state_snapshot === null
+                ? "No investigation state is available yet. Run the investigation to generate one."
+                : "Latest saved checkpoint and investigation state."}
+            </div>
+          </div>
         </div>
+
         <button
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-medium text-ink bg-surface border border-border rounded-[4px] hover:bg-neutral-bg disabled:opacity-50 cursor-pointer"
+          className="state-refresh-button"
         >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          <span>Refresh</span>
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          <span>Refresh State</span>
         </button>
       </div>
 
       {error && <ErrorBanner error={error} onRetry={onRefresh} />}
 
       {loading && !stateData ? (
-        <LoadingState message="Loading investigation state..." />
+        <div className="state-content-panel">
+          <LoadingState message="Loading investigation state..." />
+        </div>
       ) : !stateData && !error ? (
-        <EmptyState
-          title="No State Available"
-          description="Investigation state could not be loaded for this incident."
-        />
+        <div className="state-content-panel">
+          <EmptyState
+            title="No State Available"
+            description="Investigation state could not be loaded for this incident."
+          />
+        </div>
       ) : stateData ? (
-        <JsonViewer
-          data={stateData}
-          label={`GET /api/incidents/${incidentId.slice(0, 8)}.../state`}
-        />
+        <div className="state-json-panel">
+          <div className="state-json-heading">
+            <div className="state-json-title">
+              <Activity size={17} />
+              <span>Checkpoint Data</span>
+            </div>
+
+            <span className="state-json-status">
+              Latest Snapshot
+            </span>
+          </div>
+
+          <div className="state-json-viewer">
+            <JsonViewer
+              data={stateData}
+              label={`GET /api/incidents/${incidentId.slice(0, 8)}.../state`}
+            />
+          </div>
+        </div>
       ) : null}
     </div>
   );
 }
-

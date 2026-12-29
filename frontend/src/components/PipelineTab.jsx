@@ -1,9 +1,26 @@
+
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Circle, Loader2, Play, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Circle,
+  Loader2,
+  Play,
+  XCircle,
+  GitBranch,
+  BrainCircuit,
+  FileText,
+  Trophy,
+  Clock3,
+  Activity,
+  Layers3,
+} from "lucide-react";
+
 import { getInvestigationState, runInvestigation } from "../api/client";
 import { ErrorBanner } from "./StateFeedback";
 import { WorkflowStatusBadge } from "./StatusBadge";
 import { formatDateTime } from "../utils/format";
+import "./PipelineTab.css";
 
 const GRAPH_NODES = [
   {
@@ -77,30 +94,37 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
 
   const nodeMap =
     resultObj.node_results || resultObj.nodes || resultObj.step_results;
+
   if (nodeMap && typeof nodeMap === "object" && nodeMap[nodeId]) {
     const entry = nodeMap[nodeId];
+
     return typeof entry === "string"
       ? { status: entry }
       : {
-        status: entry.status,
-        detail: entry.message || entry.summary || null,
-      };
+          status: entry.status,
+          detail: entry.message || entry.summary || null,
+        };
   }
 
   const stageProgress = STATUS_STAGE_ORDER[resultObj.status] || 0;
+
   if (nodeId === "receive_incident" && stageProgress >= 1) {
     return { status: "Done" };
   }
+
   if (nodeId === "validate_incident" && stageProgress >= 2) {
     return { status: "Done" };
   }
+
   if (nodeId === "prepare_investigation" && stageProgress >= 3) {
     const chunks = resultObj.chunks_count;
+
     return {
       status: "Done",
       detail: typeof chunks === "number" ? `${chunks} chunks indexed` : null,
     };
   }
+
   if (nodeId === "mark_ready" && stageProgress >= 4) {
     return {
       status: "READY",
@@ -113,22 +137,30 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
   if (nodeId === "generate_context_summary" && resultObj.context_summary) {
     const cs = resultObj.context_summary;
     const rawVerdict = cs.readiness_verdict || cs.verdict || cs.status;
+
     const verdict =
       typeof rawVerdict === "object" && rawVerdict !== null
         ? rawVerdict.status || "Done"
         : rawVerdict;
+
     const warnings = Array.isArray(rawVerdict?.quality_warnings)
       ? rawVerdict.quality_warnings
       : [];
+
     const obsCount = Array.isArray(cs.key_observations)
       ? cs.key_observations.length
       : 0;
+
     const detailParts = [];
+
     if (verdict) detailParts.push(`Verdict: ${verdict}`);
+
     detailParts.push(`${obsCount} observations`);
+
     if (warnings.length > 0) {
       detailParts.push(`Note: ${warnings[0]}`);
     }
+
     return {
       status: verdict || "Done",
       detail: detailParts.join(" · "),
@@ -146,7 +178,9 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
       resultObj.orchestrator_plan?.tasks ||
       resultObj.orchestration_tasks ||
       resultObj.tasks;
+
     const hasTasks = Array.isArray(tasks) && tasks.length > 0;
+
     return {
       status:
         resultObj.orchestration_status === "BLOCKED"
@@ -156,6 +190,7 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
             : resultObj.orchestration_status === "FAILED"
               ? "FAILED"
               : "GENERATED",
+
       detail: hasTasks
         ? `${tasks.length} tasks generated`
         : resultObj.orchestration_error || null,
@@ -165,29 +200,38 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
   const runningTasks = Array.isArray(resultObj.running_tasks)
     ? resultObj.running_tasks
     : [];
+
   const pendingTasks = Array.isArray(resultObj.pending_tasks)
     ? resultObj.pending_tasks
     : [];
+
   const completedTasks = Array.isArray(resultObj.completed_tasks)
     ? resultObj.completed_tasks
     : [];
+
   const failedTasks = Array.isArray(resultObj.failed_tasks)
     ? resultObj.failed_tasks
     : [];
+
   const findings = Array.isArray(resultObj.hypothesis_findings)
     ? resultObj.hypothesis_findings
     : [];
+
   const totalPlanned = Array.isArray(resultObj.orchestrator_plan?.tasks)
     ? resultObj.orchestrator_plan.tasks.length
     : 0;
 
-  if (nodeId === "dispatch_tasks" && (resultObj.current_batch || totalPlanned > 0)) {
+  if (
+    nodeId === "dispatch_tasks" &&
+    (resultObj.current_batch || totalPlanned > 0)
+  ) {
     if (runningTasks.length > 0) {
       return {
         status: "RUNNING",
         detail: `Batch ${resultObj.current_batch || 1}: ${runningTasks.length} running, ${pendingTasks.length} queued`,
       };
     }
+
     if (completedTasks.length + failedTasks.length > 0) {
       return {
         status: "Completed",
@@ -200,7 +244,10 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
     if (findings.length > 0) {
       const okCount = findings.filter((f) => f?.status !== "FAILED").length;
       const failCount = findings.length - okCount;
-      const isStillRunning = runningTasks.length > 0 || pendingTasks.length > 0;
+
+      const isStillRunning =
+        runningTasks.length > 0 || pendingTasks.length > 0;
+
       return {
         status: isStillRunning
           ? "RUNNING"
@@ -209,9 +256,11 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
               ? "PARTIAL"
               : "COMPLETED"
             : "FAILED",
+
         detail: `${okCount}/${totalPlanned || findings.length} completed${failCount ? `, ${failCount} failed` : ""}`,
       };
     }
+
     if (runningTasks.length > 0) {
       return {
         status: "RUNNING",
@@ -220,8 +269,12 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
     }
   }
 
-  if (nodeId === "merge_findings" && (completedTasks.length > 0 || failedTasks.length > 0)) {
+  if (
+    nodeId === "merge_findings" &&
+    (completedTasks.length > 0 || failedTasks.length > 0)
+  ) {
     const done = pendingTasks.length === 0 && runningTasks.length === 0;
+
     return {
       status: done ? "COMPLETED" : "IN_PROGRESS",
       detail: `${completedTasks.length} completed, ${failedTasks.length} failed, ${pendingTasks.length} pending`,
@@ -230,43 +283,99 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
 
   if (nodeId === "findings_aggregator") {
     const aggStatus = resultObj.aggregation_status;
+
     if (aggStatus) {
       const hyps = Array.isArray(aggregatedReport?.consolidated_hypotheses)
         ? aggregatedReport.consolidated_hypotheses.length
         : 0;
+
       return {
         status: aggStatus === "completed" ? "COMPLETED" : "FAILED",
+
         detail:
           aggStatus === "completed"
             ? hyps
               ? `${hyps} consolidated hypotheses saved`
               : "Consolidated RCA report saved"
-            : resultObj.aggregation_error || "Aggregation failed — check backend logs",
+            : resultObj.aggregation_error ||
+              "Aggregation failed — check backend logs",
       };
     }
   }
 
   if (nodeId === "contradiction_agent") {
     const cStatus = resultObj.contradiction_status;
+
     if (cStatus) {
       const topList = Array.isArray(resultObj.top_ranked_hypotheses)
         ? resultObj.top_ranked_hypotheses
         : [];
+
       const topScore =
         topList.length > 0 && typeof topList[0]?.score === "number"
           ? ` (Top #1: ${topList[0].hypothesis_id} · ${topList[0].score.toFixed(3)})`
           : "";
+
       return {
         status: cStatus,
+
         detail:
           cStatus === "COMPLETED"
             ? `Top ${topList.length} ranked${topScore}`
-            : resultObj.contradiction_error || "Contradiction analysis failed",
+            : resultObj.contradiction_error ||
+              "Contradiction analysis failed",
       };
     }
   }
 
   return null;
+}
+
+function getNodeVisualStatus(status) {
+  const upper = String(status || "").toUpperCase();
+
+  if (upper === "PARTIAL") return "partial";
+
+  if (upper === "FAILED" || upper === "BLOCKED") return "failed";
+
+  if (upper === "RUNNING" || upper === "IN_PROGRESS") return "running";
+
+  if (
+    [
+      "READY",
+      "PARTIALLY_READY",
+      "DONE",
+      "COMPLETED",
+      "SCHEDULED",
+      "GENERATED",
+    ].includes(upper)
+  ) {
+    return "completed";
+  }
+
+  return "pending";
+}
+
+function getNodeIcon(status) {
+  const visualStatus = getNodeVisualStatus(status);
+
+  if (visualStatus === "completed") {
+    return <CheckCircle2 size={19} />;
+  }
+
+  if (visualStatus === "failed") {
+    return <XCircle size={19} />;
+  }
+
+  if (visualStatus === "running") {
+    return <Loader2 size={19} className="animate-spin" />;
+  }
+
+  if (visualStatus === "partial") {
+    return <AlertTriangle size={19} />;
+  }
+
+  return <Circle size={19} />;
 }
 
 export default function PipelineTab({
@@ -281,40 +390,55 @@ export default function PipelineTab({
   const [lastResult, setLastResult] = useState(null);
   const [activeRunId, setActiveRunId] = useState(stateData?.run_id || null);
 
-  // While a new run is active, ignore pre-run stateData so old results never flash.
-  const effectiveStateData = running ? liveStateData : (liveStateData || stateData);
-  const activeResult = lastResult || effectiveStateData?.state_snapshot || null;
+  const effectiveStateData = running
+    ? liveStateData
+    : liveStateData || stateData;
+
+  const activeResult =
+    lastResult || effectiveStateData?.state_snapshot || null;
 
   const orchStatus =
     activeResult?.orchestration_status ||
     effectiveStateData?.orchestration_status ||
     null;
+
   const aggStatus =
     activeResult?.aggregation_status ||
     effectiveStateData?.aggregation_status ||
     null;
+
   const hasSnapshot = Boolean(activeResult);
+
   const aggregatedReport =
     !hasSnapshot || aggStatus === "completed"
-      ? lastResult?.aggregated_report || effectiveStateData?.aggregated_report || null
+      ? lastResult?.aggregated_report ||
+        effectiveStateData?.aggregated_report ||
+        null
       : null;
+
   const orchError =
     activeResult?.orchestration_error ||
     effectiveStateData?.orchestration_error ||
     null;
+
   const aggError =
     activeResult?.aggregation_error ||
     effectiveStateData?.aggregation_error ||
     null;
+
   const contraStatus =
     activeResult?.contradiction_status ||
     effectiveStateData?.contradiction_status ||
     null;
+
   const contraError =
     activeResult?.contradiction_error ||
     effectiveStateData?.contradiction_error ||
     null;
-  const topRankedHypotheses = Array.isArray(activeResult?.top_ranked_hypotheses)
+
+  const topRankedHypotheses = Array.isArray(
+    activeResult?.top_ranked_hypotheses
+  )
     ? activeResult.top_ranked_hypotheses
     : Array.isArray(effectiveStateData?.top_ranked_hypotheses)
       ? effectiveStateData.top_ranked_hypotheses
@@ -322,7 +446,9 @@ export default function PipelineTab({
 
   const activeErrors = [
     ...(Array.isArray(lastResult?.errors) ? lastResult.errors : []),
-    ...(Array.isArray(effectiveStateData?.errors) ? effectiveStateData.errors : []),
+    ...(Array.isArray(effectiveStateData?.errors)
+      ? effectiveStateData.errors
+      : []),
     ...(orchError ? [orchError] : []),
     ...(aggError ? [aggError] : []),
     ...(contraError ? [contraError] : []),
@@ -337,35 +463,49 @@ export default function PipelineTab({
         ? effectiveStateData.api_limit_warnings
         : []),
     ];
+
     const limitPattern =
       /(429|413|rate[_ ]limit|tokens per minute|tokens per day|tpm|tpd|rpd|quota|too large for model)/i;
+
     for (const msg of [runError, orchError, aggError, ...activeErrors]) {
       if (msg && limitPattern.test(msg)) {
         collected.push(msg);
       }
     }
-    const qw = activeResult?.context_summary?.readiness_verdict?.quality_warnings;
+
+    const qw =
+      activeResult?.context_summary?.readiness_verdict?.quality_warnings;
+
     if (Array.isArray(qw)) {
       for (const w of qw) {
         if (w && limitPattern.test(w)) collected.push(w);
       }
     }
+
     const findingsList = Array.isArray(activeResult?.hypothesis_findings)
       ? activeResult.hypothesis_findings
       : [];
+
     for (const f of findingsList) {
       if (f?.status === "FAILED" && Array.isArray(f?.errors)) {
         for (const errText of f.errors) {
           if (errText && limitPattern.test(errText)) {
-            collected.push(`[${f.task_id || "Hypothesis Agent"}] ${errText}`);
+            collected.push(
+              `[${f.task_id || "Hypothesis Agent"}] ${errText}`
+            );
           }
         }
       }
     }
-    return collected.filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
+
+    return collected.filter(
+      (v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx
+    );
   })();
 
-  const effectiveStatus = lastResult?.status || effectiveStateData?.status || null;
+  const effectiveStatus =
+    lastResult?.status || effectiveStateData?.status || null;
+
   const completedAt =
     lastResult?.completed_at ||
     effectiveStateData?.state_snapshot?.completed_at ||
@@ -389,7 +529,6 @@ export default function PipelineTab({
       effectiveStatus === "READY" ||
       effectiveStatus === "PARTIALLY_READY");
 
-  // Reset transient UI state when switching incidents
   useEffect(() => {
     setLiveStateData(null);
     setLastResult(null);
@@ -399,27 +538,27 @@ export default function PipelineTab({
     setActiveRunId(stateData?.run_id || null);
   }, [incidentId]);
 
-  // Sync if initial stateData reports an active background run
   useEffect(() => {
     if (stateData?.is_running && !running) {
       setRunning(true);
+
       if (stateData?.run_id) {
         setActiveRunId(stateData.run_id);
       }
     }
   }, [stateData?.is_running, stateData?.run_id, running]);
 
-  // Poll /state every 1.5s while background investigation is running
   useEffect(() => {
     if (!running) return;
+
     let cancelled = false;
 
     const pollOnce = async () => {
       try {
         const fresh = await getInvestigationState(incidentId);
+
         if (cancelled) return;
 
-        // Ignore snapshots that still belong to an older run_id while new run is booting
         if (
           fresh?.is_running &&
           activeRunId &&
@@ -433,7 +572,9 @@ export default function PipelineTab({
 
         if (!fresh?.is_running) {
           setRunning(false);
+
           const snap = fresh?.state_snapshot || {};
+
           const failedRun =
             Boolean(fresh?.run_error) ||
             fresh?.status === "failed" ||
@@ -447,10 +588,14 @@ export default function PipelineTab({
             setRunError(fresh.run_error);
           } else if (!failedRun) {
             setRunSuccess({
-              status: snap?.aggregation_status === "completed" ? "COMPLETED" : fresh?.status || "Completed",
+              status:
+                snap?.aggregation_status === "completed"
+                  ? "COMPLETED"
+                  : fresh?.status || "Completed",
               completed_at: snap?.completed_at || null,
             });
           }
+
           if (onInvestigationComplete) {
             await onInvestigationComplete();
           }
@@ -463,7 +608,9 @@ export default function PipelineTab({
     };
 
     pollOnce();
+
     const timer = setInterval(pollOnce, 1500);
+
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -477,17 +624,22 @@ export default function PipelineTab({
     setLastResult(null);
     setLiveStateData(null);
     setActiveRunId(null);
+
     try {
-      const result = await runInvestigation(incidentId, { background: true });
+      const result = await runInvestigation(incidentId, {
+        background: true,
+      });
+
       if (result?.is_running) {
         if (result?.run_id) {
           setActiveRunId(result.run_id);
         }
-        // Background thread started; polling effect will update progress live.
+
         return;
       }
 
       setLastResult(result);
+
       if (
         result?.status === "failed" ||
         (Array.isArray(result?.errors) && result.errors.length > 0)
@@ -499,20 +651,30 @@ export default function PipelineTab({
           completed_at: result?.completed_at || null,
         });
       }
+
       setRunning(false);
+
       if (onInvestigationComplete) {
         await onInvestigationComplete();
       }
     } catch (err) {
       console.error("Run investigation request failed:", err);
-      const statusPart = err?.status ? `HTTP ${err.status}` : "Request error";
+
+      const statusPart = err?.status
+        ? `HTTP ${err.status}`
+        : "Request error";
+
       const bodyPart =
         err?.rawText && err.rawText.trim()
           ? err.rawText.trim()
           : err?.message || "Unknown error";
+
       setRunError(
-        bodyPart.startsWith("HTTP ") ? bodyPart : `${statusPart}: ${bodyPart}`
+        bodyPart.startsWith("HTTP ")
+          ? bodyPart
+          : `${statusPart}: ${bodyPart}`
       );
+
       setRunning(false);
     }
   };
@@ -521,87 +683,229 @@ export default function PipelineTab({
     ? activeResult.hypothesis_findings
     : [];
 
+  const completedNodes = GRAPH_NODES.filter((node) => {
+    const report = getNodeReport(node.id, activeResult, aggregatedReport);
+    return report && getNodeVisualStatus(report.status) === "completed";
+  }).length;
+
+  const failedNodes = GRAPH_NODES.filter((node) => {
+    const report = getNodeReport(node.id, activeResult, aggregatedReport);
+    return report && getNodeVisualStatus(report.status) === "failed";
+  }).length;
+
+  const progress = Math.round(
+    (completedNodes / GRAPH_NODES.length) * 100
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="bg-surface border border-border rounded-[8px] p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[13px] font-semibold text-ink">
-              Investigation Workflow
-            </h2>
-            {running ? (
-              <WorkflowStatusBadge status="Running" />
-            ) : isFailed ? (
-              <WorkflowStatusBadge
-                status={effectiveStatus === "BLOCKED" ? "BLOCKED" : "Failed"}
-              />
-            ) : isDone ? (
-              <WorkflowStatusBadge status={effectiveStatus} />
-            ) : (
-              <WorkflowStatusBadge status="Not run" />
-            )}
+    <div className="pipeline-tab space-y-4">
+
+      {/* WORKFLOW HEADER */}
+
+      <section className="pipeline-hero">
+        <div className="pipeline-hero-content">
+          <div className="pipeline-eyebrow">
+            <Activity size={15} />
+            AI INVESTIGATION ENGINE
           </div>
-          <p className="text-[12px] text-muted">
-            {running
-              ? "Running workflow steps in background (auto-refreshing every 3s)..."
-              : completedAt
-                ? `Completed at ${formatDateTime(completedAt)}`
-                : "Run the investigation workflow for this incident."}
-          </p>
+
+          <div className="pipeline-heading-row">
+            <div>
+              <h2 className="pipeline-main-title">
+                Investigation Workflow
+              </h2>
+
+              <p className="pipeline-subtitle">
+                Monitor intelligent root-cause analysis from incident intake
+                to ranked hypotheses.
+              </p>
+            </div>
+
+            <div className="pipeline-main-status">
+              {running ? (
+                <WorkflowStatusBadge status="Running" />
+              ) : isFailed ? (
+                <WorkflowStatusBadge
+                  status={
+                    effectiveStatus === "BLOCKED" ? "BLOCKED" : "Failed"
+                  }
+                />
+              ) : isDone ? (
+                <WorkflowStatusBadge status={effectiveStatus} />
+              ) : (
+                <WorkflowStatusBadge status="Not run" />
+              )}
+            </div>
+          </div>
+
+          <div className="pipeline-hero-bottom">
+            <div className="pipeline-run-info">
+              <Clock3 size={15} />
+
+              <span>
+                {running
+                  ? "Workflow executing in background..."
+                  : completedAt
+                    ? `Completed at ${formatDateTime(completedAt)}`
+                    : "Ready to start investigation"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRun}
+              disabled={running}
+              className="pipeline-start-button"
+            >
+              {running ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Play size={17} />
+              )}
+
+              <span>
+                {running ? "Investigation Running" : "Start Investigation"}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRun}
-          disabled={running}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-accent-contrast bg-accent hover:bg-accent-hover rounded-[5px] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {running ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : (
-            <Play size={16} />
-          )}
-          <span>{running ? "Running..." : "Start Investigation"}</span>
-        </button>
-      </div>
+        <div className="pipeline-hero-decoration">
+          <div className="pipeline-orbit pipeline-orbit-one" />
+          <div className="pipeline-orbit pipeline-orbit-two" />
+
+          <div className="pipeline-core">
+            <BrainCircuit size={35} />
+          </div>
+        </div>
+      </section>
+
+      {/* PROGRESS OVERVIEW */}
+
+      <section className="pipeline-overview-grid">
+        <div className="pipeline-overview-card">
+          <div className="pipeline-overview-icon teal">
+            <GitBranch size={20} />
+          </div>
+
+          <div>
+            <span className="pipeline-overview-label">Workflow Nodes</span>
+            <strong>{GRAPH_NODES.length}</strong>
+            <small>Investigation stages</small>
+          </div>
+        </div>
+
+        <div className="pipeline-overview-card">
+          <div className="pipeline-overview-icon green">
+            <CheckCircle2 size={20} />
+          </div>
+
+          <div>
+            <span className="pipeline-overview-label">Completed</span>
+            <strong>{completedNodes}</strong>
+            <small>Successfully processed</small>
+          </div>
+        </div>
+
+        <div className="pipeline-overview-card">
+          <div className="pipeline-overview-icon red">
+            <XCircle size={20} />
+          </div>
+
+          <div>
+            <span className="pipeline-overview-label">Failed</span>
+            <strong>{failedNodes}</strong>
+            <small>Stages requiring attention</small>
+          </div>
+        </div>
+
+        <div className="pipeline-overview-card">
+          <div className="pipeline-overview-icon blue">
+            <Layers3 size={20} />
+          </div>
+
+          <div>
+            <span className="pipeline-overview-label">Progress</span>
+            <strong>{progress}%</strong>
+            <small>Completed workflow nodes</small>
+          </div>
+        </div>
+      </section>
+
+      {/* PROGRESS BAR */}
+
+      <section className="pipeline-progress-panel">
+        <div className="pipeline-progress-heading">
+          <div>
+            <h3>Execution Progress</h3>
+            <p>Real-time workflow completion overview</p>
+          </div>
+
+          <span>{progress}%</span>
+        </div>
+
+        <div className="pipeline-progress-track">
+          <div
+            className="pipeline-progress-fill"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      </section>
+
+      {/* RUNNING NOTICE */}
 
       {running && (
-        <div className="flex items-center gap-2 px-3 py-2.5 bg-surface border border-border rounded-[6px] text-[13px] text-muted">
-          <Loader2 size={16} className="animate-spin text-accent" />
-          <span>
-            Investigation workflow is running in the background. Completed steps
-            appear below as checkpoints save...
-          </span>
+        <div className="pipeline-running-notice">
+          <Loader2 size={19} className="animate-spin" />
+
+          <div>
+            <strong>Investigation is running</strong>
+            <p>
+              Workflow is executing in the background. Completed steps
+              appear below as checkpoints save.
+            </p>
+          </div>
         </div>
       )}
+
+      {/* SUCCESS NOTICE */}
 
       {runSuccess && !runError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-success-bg border border-success-border rounded-[6px] text-[13px] text-success">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} />
-            <span>
+        <div className="pipeline-success-notice">
+          <CheckCircle2 size={19} />
+
+          <div>
+            <strong>Investigation completed successfully</strong>
+            <p>
               Investigation readiness:{" "}
-              <span className="font-mono font-medium">{runSuccess.status}</span>
-            </span>
+              <span className="font-mono">{runSuccess.status}</span>
+            </p>
+
+            {runSuccess.completed_at && (
+              <small>
+                Completed at: {formatDateTime(runSuccess.completed_at)}
+              </small>
+            )}
           </div>
-          {runSuccess.completed_at && (
-            <span className="font-mono text-[12px]">
-              completed_at: {formatDateTime(runSuccess.completed_at)}
-            </span>
-          )}
         </div>
       )}
 
+      {/* API WARNINGS */}
+
       {apiLimitWarnings.length > 0 && (
-        <div className="px-3.5 py-3 bg-warning-bg border border-warning-border rounded-[6px] text-[13px] text-warning space-y-1">
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle size={16} />
-            <span>Groq API Rate / Token Limit Reached</span>
+        <div className="pipeline-warning-panel">
+          <div className="pipeline-warning-heading">
+            <AlertTriangle size={19} />
+            <strong>Groq API Rate / Token Limit Reached</strong>
           </div>
-          <p className="text-[12px]">
-            One or more stages hit the Groq API rate/token limit. Wait ~60 seconds, switch to a lighter model, or check your keys in <span className="font-mono">backend/.env</span>.
+
+          <p>
+            One or more stages hit the Groq API rate/token limit. Wait ~60
+            seconds, switch to a lighter model, or check your keys in{" "}
+            <span className="font-mono">backend/.env</span>.
           </p>
-          <ul className="list-disc pl-5 text-[12px] font-mono space-y-0.5">
+
+          <ul>
             {apiLimitWarnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
@@ -610,264 +914,341 @@ export default function PipelineTab({
       )}
 
       {runError && <ErrorBanner error={runError} />}
+
       {!runError && activeErrors.length > 0 && (
         <ErrorBanner error={activeErrors.join("; ")} />
       )}
 
-      <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
-        <div className="px-3 py-2 border-b border-border bg-surface-muted text-[12px] font-medium text-muted">
-          Workflow Steps
+      {/* WORKFLOW NODES */}
+
+      <section className="pipeline-section">
+        <div className="pipeline-section-header">
+          <div className="pipeline-section-heading">
+            <div className="pipeline-section-icon">
+              <GitBranch size={19} />
+            </div>
+
+            <div>
+              <h3>Workflow Architecture</h3>
+              <p>
+                {GRAPH_NODES.length} connected stages in the RCA pipeline
+              </p>
+            </div>
+          </div>
+
+          <span className="pipeline-section-count">
+            {completedNodes}/{GRAPH_NODES.length} completed
+          </span>
         </div>
-        <div className="divide-y divide-border">
+
+        <div className="pipeline-nodes-list">
           {GRAPH_NODES.map((node, index) => {
-            const perNode = getNodeReport(node.id, activeResult, aggregatedReport);
-            let icon = <Circle size={16} className="text-muted" />;
-            let badge = <WorkflowStatusBadge status="Not run" />;
+            const perNode = getNodeReport(
+              node.id,
+              activeResult,
+              aggregatedReport
+            );
+
+            let nodeStatus = "pending";
 
             if (perNode?.status) {
-              const s = perNode.status;
-              const upper = s.toUpperCase();
-              if (upper === "PARTIAL") {
-                icon = <AlertTriangle size={16} className="text-warning" />;
-              } else if (upper === "FAILED" || upper === "BLOCKED") {
-                icon = <XCircle size={16} className="text-danger" />;
-              } else if (upper === "RUNNING" || upper === "IN_PROGRESS") {
-                icon = <Loader2 size={16} className="animate-spin text-accent" />;
-              } else if (
-                upper === "READY" ||
-                upper === "PARTIALLY_READY" ||
-                upper === "DONE" ||
-                upper === "COMPLETED" ||
-                upper === "SCHEDULED" ||
-                upper === "GENERATED"
-              ) {
-                icon = <CheckCircle2 size={16} className="text-success" />;
-              }
-              badge = <WorkflowStatusBadge status={s} />;
-            } else if (running) {
-              icon = <Circle size={16} className="text-muted" />;
-              badge = <WorkflowStatusBadge status="Not run" />;
-            } else if (isFailed) {
-              icon = <XCircle size={16} className="text-danger" />;
-              badge = <WorkflowStatusBadge status="Failed" />;
+              nodeStatus = getNodeVisualStatus(perNode.status);
+            } else if (!running && isFailed) {
+              nodeStatus = "failed";
             }
+
+            const statusLabel = perNode?.status || "Not run";
 
             return (
               <div
                 key={node.id}
-                className="flex items-center justify-between gap-4 px-3 py-2.5"
+                className={`pipeline-node-card ${nodeStatus}`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  {icon}
-                  <span className="font-mono text-[12px] text-muted w-5">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[12px] font-medium text-ink">
-                      {node.label}
-                    </div>
-                    <div className="text-[12px] text-muted truncate">
-                      {perNode?.detail || node.description}
-                    </div>
-                  </div>
+                <div className="pipeline-node-index">
+                  {String(index + 1).padStart(2, "0")}
                 </div>
-                <div className="shrink-0">{badge}</div>
+
+                <div className="pipeline-node-connector">
+                  <div className="pipeline-node-icon">
+                    {getNodeIcon(perNode?.status)}
+                  </div>
+
+                  {index !== GRAPH_NODES.length - 1 && (
+                    <div className="pipeline-connector-line" />
+                  )}
+                </div>
+
+                <div className="pipeline-node-content">
+                  <div className="pipeline-node-top">
+                    <h4>{node.label}</h4>
+
+                    <WorkflowStatusBadge status={statusLabel} />
+                  </div>
+
+                  <p>{perNode?.detail || node.description}</p>
+
+                  <span className="pipeline-node-id">{node.id}</span>
+                </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
+
+      {/* HYPOTHESIS FINDINGS */}
 
       {hypothesisFindings.length > 0 && (
-        <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
-          <div className="px-3 py-2 border-b border-border bg-surface-muted flex items-center justify-between text-[12px] font-medium text-muted">
-            <span>Hypothesis Findings ({hypothesisFindings.length})</span>
-            <span className="font-mono">
-              {hypothesisFindings.filter((f) => f?.status !== "FAILED").length} completed
+        <section className="pipeline-section">
+          <div className="pipeline-section-header">
+            <div className="pipeline-section-heading">
+              <div className="pipeline-section-icon purple">
+                <BrainCircuit size={19} />
+              </div>
+
+              <div>
+                <h3>Hypothesis Findings</h3>
+                <p>Results generated by specialist AI agents</p>
+              </div>
+            </div>
+
+            <span className="pipeline-section-count">
+              {hypothesisFindings.length} findings
             </span>
           </div>
-          <div className="divide-y divide-border">
+
+          <div className="pipeline-findings-grid">
             {hypothesisFindings.map((f, idx) => (
-              <div key={f?.task_id || idx} className="p-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12px] font-semibold text-ink">
+              <article
+                key={f?.task_id || idx}
+                className="pipeline-finding-card"
+              >
+                <div className="pipeline-finding-top">
+                  <div>
+                    <span className="pipeline-finding-task">
                       {f?.task_id || `TASK-${idx + 1}`}
                     </span>
+
                     {f?.role_name && (
-                      <span className="text-[12px] text-muted">
-                        · {f.role_name}
+                      <span className="pipeline-finding-role">
+                        {f.role_name}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    {typeof f?.confidence === "number" && (
-                      <span className="font-mono text-[11px] text-muted">
-                        conf: {f.confidence}
-                      </span>
-                    )}
-                    <WorkflowStatusBadge status={f?.status || "COMPLETED"} />
-                  </div>
+
+                  <WorkflowStatusBadge status={f?.status || "COMPLETED"} />
                 </div>
+
                 {f?.hypothesis && (
-                  <p className="text-[13px] text-ink leading-snug">
+                  <p className="pipeline-finding-hypothesis">
                     {f.hypothesis}
                   </p>
                 )}
+
+                {typeof f?.confidence === "number" && (
+                  <div className="pipeline-confidence">
+                    <span>Confidence</span>
+                    <strong>{f.confidence}</strong>
+                  </div>
+                )}
+
                 {Array.isArray(f?.errors) && f.errors.length > 0 && (
-                  <p className="text-[12px] text-danger">
+                  <p className="pipeline-finding-error">
                     {f.errors.join("; ")}
                   </p>
                 )}
-                <div className="flex flex-wrap gap-3 text-[11px] font-mono text-muted">
+
+                <div className="pipeline-evidence-stats">
                   <span>
-                    supporting:{" "}
+                    Supporting:{" "}
                     {Array.isArray(f?.supporting_evidence)
                       ? f.supporting_evidence.length
                       : 0}
                   </span>
+
                   <span>
-                    contradicting:{" "}
+                    Contradicting:{" "}
                     {Array.isArray(f?.contradicting_evidence)
                       ? f.contradicting_evidence.length
                       : 0}
                   </span>
+
                   <span>
-                    gaps:{" "}
+                    Gaps:{" "}
                     {Array.isArray(f?.evidence_gaps)
                       ? f.evidence_gaps.length
                       : 0}
                   </span>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
+      {/* CONSOLIDATED RCA REPORT */}
+
       {aggregatedReport && (
-        <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
-          <div className="px-3 py-2 border-b border-border bg-surface-muted flex items-center justify-between text-[12px] font-medium text-muted">
-            <span>Consolidated RCA Report</span>
+        <section className="pipeline-section">
+          <div className="pipeline-section-header">
+            <div className="pipeline-section-heading">
+              <div className="pipeline-section-icon blue">
+                <FileText size={19} />
+              </div>
+
+              <div>
+                <h3>Consolidated RCA Report</h3>
+                <p>Combined analysis from all hypothesis agents</p>
+              </div>
+            </div>
+
             <WorkflowStatusBadge status="COMPLETED" />
           </div>
-          <div className="p-4 space-y-3">
+
+          <div className="pipeline-report-content">
             {aggregatedReport.investigation_summary && (
-              <div className="space-y-1">
-                <div className="text-[12px] font-medium text-muted">
-                  Investigation Summary
-                </div>
-                <p className="text-[13px] text-ink leading-relaxed">
-                  {aggregatedReport.investigation_summary}
-                </p>
+              <div className="pipeline-report-summary">
+                <h4>Investigation Summary</h4>
+
+                <p>{aggregatedReport.investigation_summary}</p>
               </div>
             )}
 
             {Array.isArray(aggregatedReport.consolidated_hypotheses) &&
               aggregatedReport.consolidated_hypotheses.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-[12px] font-medium text-muted">
+                <div className="pipeline-report-hypotheses">
+                  <h4>
                     Consolidated Hypotheses (
                     {aggregatedReport.consolidated_hypotheses.length})
-                  </div>
-                  <div className="space-y-2">
+                  </h4>
+
+                  <div className="pipeline-report-grid">
                     {aggregatedReport.consolidated_hypotheses.map((h, i) => (
-                      <div
+                      <article
                         key={h?.hypothesis_id || i}
-                        className="p-2.5 bg-surface-muted border border-border rounded-[6px] space-y-1"
+                        className="pipeline-report-card"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <span className="font-mono font-semibold text-ink">
+                        <div className="pipeline-report-card-top">
+                          <strong>
                             {h?.hypothesis_id || `HYP-${i + 1}`}
-                          </span>
+                          </strong>
+
                           {Array.isArray(h?.source_task_ids) && (
-                            <span className="font-mono text-[11px] text-muted">
+                            <span>
                               {h.source_task_ids.join(", ")}
                             </span>
                           )}
                         </div>
-                        <p className="text-[13px] text-ink">{h?.hypothesis}</p>
-                        {h?.reasoning && (
-                          <p className="text-[12px] text-muted">{h.reasoning}</p>
-                        )}
-                      </div>
+
+                        <p>{h?.hypothesis}</p>
+
+                        {h?.reasoning && <small>{h.reasoning}</small>}
+                      </article>
                     ))}
                   </div>
                 </div>
               )}
           </div>
-        </div>
+        </section>
       )}
+
+      {/* TOP RANKED ROOT CAUSES */}
 
       {topRankedHypotheses.length > 0 && (
-        <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
-          <div className="px-3 py-2 border-b border-border bg-surface-muted flex items-center justify-between text-[12px] font-medium text-muted">
-            <span>Top Ranked Root Causes ({topRankedHypotheses.length})</span>
+        <section className="pipeline-section">
+          <div className="pipeline-section-header">
+            <div className="pipeline-section-heading">
+              <div className="pipeline-section-icon gold">
+                <Trophy size={19} />
+              </div>
+
+              <div>
+                <h3>Top Ranked Root Causes</h3>
+                <p>AI-ranked hypotheses after contradiction analysis</p>
+              </div>
+            </div>
+
             <WorkflowStatusBadge status={contraStatus || "COMPLETED"} />
           </div>
-          <div className="divide-y divide-border">
+
+          <div className="pipeline-ranked-list">
             {topRankedHypotheses.map((item, idx) => (
-              <div key={item?.hypothesis_id || idx} className="p-3 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12px] font-semibold text-accent">
-                      #{item?.rank || idx + 1}
-                    </span>
-                    <span className="font-mono text-[12px] font-semibold text-ink">
-                      {item?.hypothesis_id}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {typeof item?.score === "number" && (
-                      <span className="font-mono text-[11px] text-ink font-medium">
-                        score: {item.score.toFixed(3)}
-                      </span>
-                    )}
-                    <WorkflowStatusBadge status={item?.verdict || "INCONCLUSIVE"} />
-                  </div>
+              <article
+                key={item?.hypothesis_id || idx}
+                className="pipeline-ranked-card"
+              >
+                <div className="pipeline-rank-number">
+                  #{item?.rank || idx + 1}
                 </div>
-                {item?.hypothesis && (
-                  <p className="text-[13px] text-ink leading-snug">{item.hypothesis}</p>
-                )}
-                {item?.summary && (
-                  <p className="text-[12px] text-muted leading-snug">{item.summary}</p>
-                )}
-                {item?.score_breakdown && (
-                  <div className="flex flex-wrap gap-3 text-[11px] font-mono text-muted">
-                    {["R", "T", "C", "S", "D"].map((k) =>
-                      typeof item.score_breakdown[k] === "number" ? (
-                        <span key={k}>
-                          {k}: {item.score_breakdown[k].toFixed(2)}
+
+                <div className="pipeline-ranked-content">
+                  <div className="pipeline-ranked-heading">
+                    <strong>{item?.hypothesis_id}</strong>
+
+                    <div className="pipeline-ranked-meta">
+                      {typeof item?.score === "number" && (
+                        <span>
+                          Score: {item.score.toFixed(3)}
                         </span>
-                      ) : null
-                    )}
+                      )}
+
+                      <WorkflowStatusBadge
+                        status={item?.verdict || "INCONCLUSIVE"}
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {item?.hypothesis && (
+                    <p>{item.hypothesis}</p>
+                  )}
+
+                  {item?.summary && (
+                    <small>{item.summary}</small>
+                  )}
+
+                  {item?.score_breakdown && (
+                    <div className="pipeline-score-breakdown">
+                      {["R", "T", "C", "S", "D"].map((k) =>
+                        typeof item.score_breakdown[k] === "number" ? (
+                          <span key={k}>
+                            {k}: {item.score_breakdown[k].toFixed(2)}
+                          </span>
+                        ) : null
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="bg-surface border border-border rounded-[8px] overflow-hidden">
-        <div className="px-3 py-2 border-b border-border bg-surface-muted text-[12px] font-medium text-muted">
-          Upcoming Stages
+      {/* UPCOMING STAGES */}
+
+      <section className="pipeline-section pipeline-upcoming-section">
+        <div className="pipeline-section-header">
+          <div className="pipeline-section-heading">
+            <div className="pipeline-section-icon">
+              <Clock3 size={19} />
+            </div>
+
+            <div>
+              <h3>Upcoming Stages</h3>
+              <p>Planned workflow capabilities</p>
+            </div>
+          </div>
         </div>
-        <div className="divide-y divide-border">
+
+        <div className="pipeline-upcoming-list">
           {PLANNED_STAGES.map((stage) => (
-            <div
-              key={stage}
-              className="flex items-center justify-between gap-4 px-3 py-2.5 text-muted"
-            >
-              <div className="flex items-center gap-3">
-                <Circle size={16} className="text-border-strong" />
-                <span className="text-[13px] text-muted">{stage}</span>
-              </div>
+            <div key={stage} className="pipeline-upcoming-card">
+              <Circle size={17} />
+              <span>{stage}</span>
               <WorkflowStatusBadge status="Not yet implemented" />
             </div>
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

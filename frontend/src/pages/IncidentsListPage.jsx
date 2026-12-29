@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+
 import { deleteIncident, listIncidents } from "../api/client";
 import IdPill from "../components/IdPill";
 import {
@@ -18,48 +19,37 @@ import {
   SeverityBadge,
 } from "../components/StatusBadge";
 import {
-  EmptyState,
   ErrorBanner,
   LoadingState,
 } from "../components/StateFeedback";
 import { formatDateTime } from "../utils/format";
 
+import "./IncidentsListPage.css";
+
 const PAGE_LIMIT = 50;
-const SEVERITY_OPTIONS = ["ALL", "SEV1", "SEV2", "SEV3", "SEV4", "UNKNOWN"];
-const STATUS_OPTIONS = ["ALL", "OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"];
+
+const SEVERITY_OPTIONS = [
+  "ALL",
+  "SEV1",
+  "SEV2",
+  "SEV3",
+  "SEV4",
+  "UNKNOWN",
+];
+
+const STATUS_OPTIONS = [
+  "ALL",
+  "OPEN",
+  "INVESTIGATING",
+  "RESOLVED",
+  "CLOSED",
+];
 
 function NewIncidentButton() {
   return (
-    <Link
-      to="/incidents/new"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "8px",
-        padding: "10px 16px",
-        backgroundColor: "#263e5b",
-        color: "#ffffff",
-        fontSize: "13px",
-        fontWeight: 600,
-        borderRadius: "5px",
-        textDecoration: "none",
-        minWidth: "140px",
-        position: "relative",
-        zIndex: 10,
-      }}
-    >
-      <Plus size={16} color="#ffffff" />
-      <span
-        style={{
-          color: "#ffffff",
-          display: "inline-block",
-          visibility: "visible",
-          opacity: 1,
-        }}
-      >
-        New Incident
-      </span>
+    <Link to="/incidents/new" className="incidents-primary-button">
+      <Plus size={16} />
+      <span>New Incident</span>
     </Link>
   );
 }
@@ -81,27 +71,7 @@ export default function IncidentsListPage() {
   const [deleteError, setDeleteError] = useState("");
   const [deleteNotice, setDeleteNotice] = useState("");
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget || deleting) return;
-    setDeleting(true);
-    setDeleteError("");
-    setDeleteNotice("");
-
-    try {
-      await deleteIncident(deleteTarget.incident_id);
-      const removedTitle = deleteTarget.title || deleteTarget.incident_id;
-      setIncidents((prev) =>
-        prev.filter((item) => item.incident_id !== deleteTarget.incident_id)
-      );
-      setDeleteTarget(null);
-      setDeleteNotice(`Deleted incident "${removedTitle}".`);
-    } catch (err) {
-      setDeleteError(err.message || "Unable to delete incident.");
-    } finally {
-      setDeleting(false);
-    }
-  };
-
+  // Fetch incidents from backend
   const fetchPage = useCallback(async (targetOffset) => {
     setLoading(true);
     setError(null);
@@ -124,15 +94,22 @@ export default function IncidentsListPage() {
     fetchPage(offset);
   }, [fetchPage, offset]);
 
+  // Search and filter logic
   const filteredIncidents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     return incidents.filter((item) => {
-      if (severityFilter !== "ALL" && item.severity !== severityFilter) {
+      if (
+        severityFilter !== "ALL" &&
+        item.severity !== severityFilter
+      ) {
         return false;
       }
 
-      if (statusFilter !== "ALL" && item.status !== statusFilter) {
+      if (
+        statusFilter !== "ALL" &&
+        item.status !== statusFilter
+      ) {
         return false;
       }
 
@@ -142,7 +119,11 @@ export default function IncidentsListPage() {
       const service = (item.affected_service || "").toLowerCase();
       const id = (item.incident_id || "").toLowerCase();
 
-      return title.includes(q) || service.includes(q) || id.includes(q);
+      return (
+        title.includes(q) ||
+        service.includes(q) ||
+        id.includes(q)
+      );
     });
   }, [incidents, searchQuery, severityFilter, statusFilter]);
 
@@ -154,29 +135,73 @@ export default function IncidentsListPage() {
   const hasPrev = offset > 0;
   const hasNext = incidents.length === PAGE_LIMIT;
 
+  // Clear all active filters
+  const clearFilters = () => {
+    setSearchQuery("");
+    setSeverityFilter("ALL");
+    setStatusFilter("ALL");
+  };
+
+  // Delete incident
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+
+    setDeleting(true);
+    setDeleteError("");
+    setDeleteNotice("");
+
+    try {
+      await deleteIncident(deleteTarget.incident_id);
+
+      const removedTitle =
+        deleteTarget.title || deleteTarget.incident_id;
+
+      setIncidents((prev) =>
+        prev.filter(
+          (item) =>
+            item.incident_id !== deleteTarget.incident_id
+        )
+      );
+
+      setDeleteTarget(null);
+      setDeleteNotice(`Deleted incident "${removedTitle}".`);
+    } catch (err) {
+      setDeleteError(
+        err.message || "Unable to delete incident."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <div className="space-y-4">
-      {/* Page heading */}
-      <div className="flex items-center justify-between gap-4">
+    <div className="incidents-page">
+
+      {/* PAGE HEADER */}
+      <header className="incidents-heading">
         <div>
-          <h1 className="rw-serif text-[22px] font-normal text-ink tracking-tight">
+          <div className="incidents-eyebrow">
+            RootWave / Operations
+          </div>
+
+          <h1 className="incidents-title">
             Incident Records
           </h1>
 
-          <p className="mt-0.5 text-[12px] text-muted">
-            View and manage active and previous incidents
+          <p className="incidents-subtitle">
+            View, investigate and manage your production incidents.
           </p>
         </div>
 
         <NewIncidentButton />
-      </div>
+      </header>
 
-      {/* Search and filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-border bg-surface p-2">
-        <div className="relative min-w-[220px] flex-1">
+      {/* SEARCH AND FILTERS */}
+      <section className="incidents-filter-panel">
+        <div className="incidents-search">
           <Search
             size={16}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+            className="incidents-search-icon"
           />
 
           <input
@@ -185,7 +210,6 @@ export default function IncidentsListPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by incident, service, or ID..."
             aria-label="Search incidents"
-            className="w-full rounded-[4px] border border-border bg-bg py-1.5 pl-8 pr-3 text-[13px] text-text placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -193,7 +217,7 @@ export default function IncidentsListPage() {
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
           aria-label="Filter by severity"
-          className="rounded-[4px] border border-border bg-bg px-2.5 py-1.5 text-[13px] text-text focus:border-accent focus:outline-none"
+          className="incidents-filter-select"
         >
           {SEVERITY_OPTIONS.map((opt) => (
             <option key={opt} value={opt}>
@@ -206,7 +230,7 @@ export default function IncidentsListPage() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by status"
-          className="rounded-[4px] border border-border bg-bg px-2.5 py-1.5 text-[13px] text-text focus:border-accent focus:outline-none"
+          className="incidents-filter-select"
         >
           {STATUS_OPTIONS.map((opt) => (
             <option key={opt} value={opt}>
@@ -218,129 +242,170 @@ export default function IncidentsListPage() {
         {hasFilters && (
           <button
             type="button"
-            onClick={() => {
-              setSearchQuery("");
-              setSeverityFilter("ALL");
-              setStatusFilter("ALL");
-            }}
-            className="cursor-pointer px-2.5 py-1.5 text-[12px] text-muted hover:text-ink"
+            onClick={clearFilters}
+            className="incidents-clear-button"
           >
             Clear Filters
           </button>
         )}
-      </div>
+      </section>
 
+      {/* ERROR MESSAGE */}
       {error && (
-        <ErrorBanner error={error} onRetry={() => fetchPage(offset)} />
+        <ErrorBanner
+          error={error}
+          onRetry={() => fetchPage(offset)}
+        />
       )}
 
-      {deleteError && <ErrorBanner error={deleteError} />}
+      {deleteError && !deleteTarget && (
+        <ErrorBanner error={deleteError} />
+      )}
 
+      {/* DELETE SUCCESS NOTIFICATION */}
       {deleteNotice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] text-success"
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={15} className="shrink-0" />
+        <div className="incidents-notice" role="status">
+          <div className="incidents-notice-content">
+            <CheckCircle2 size={16} />
             <span>{deleteNotice}</span>
           </div>
+
           <button
             type="button"
+            className="incidents-notice-dismiss"
             onClick={() => setDeleteNotice("")}
             aria-label="Dismiss notification"
-            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}
 
+      {/* INCIDENT CONTENT */}
       {loading ? (
         <LoadingState message="Loading incident records..." />
       ) : incidents.length === 0 && !error ? (
-        <EmptyState
-          title="No incidents found"
-          description="There are no incident records yet. Create a new incident to add details and upload supporting evidence."
-          action={<NewIncidentButton />}
-        />
+        <div className="incidents-empty">
+          <div className="incidents-empty-icon">
+            <Plus size={23} />
+          </div>
+
+          <h3 className="incidents-empty-title">
+            No incidents found
+          </h3>
+
+          <p className="incidents-empty-description">
+            There are no incident records yet. Create a new incident
+            to add details and upload supporting evidence.
+          </p>
+
+          <div style={{ marginTop: 20 }}>
+            <NewIncidentButton />
+          </div>
+        </div>
       ) : filteredIncidents.length === 0 ? (
-        <EmptyState
-          title="No matching records"
-          description="Try changing your search or adjusting the severity and status filters."
-        />
+        <div className="incidents-empty">
+          <div className="incidents-empty-icon">
+            <Search size={22} />
+          </div>
+
+          <h3 className="incidents-empty-title">
+            No matching records
+          </h3>
+
+          <p className="incidents-empty-description">
+            No incidents match your current search or filters.
+            Try changing your search or adjusting severity and status.
+          </p>
+
+          <button
+            type="button"
+            className="incidents-clear-button"
+            onClick={clearFilters}
+            style={{ marginTop: 12 }}
+          >
+            Clear all filters
+          </button>
+        </div>
       ) : (
-        <div className="overflow-hidden rounded-[8px] border border-border bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+        <section className="incidents-table-panel">
+
+          {/* INCIDENT TABLE */}
+          <div className="incidents-table-scroll">
+            <table className="incidents-table">
               <thead>
-                <tr className="border-b border-border bg-surface-muted text-[12px] font-medium text-muted">
-                  <th className="px-3 py-2">Incident</th>
-                  <th className="w-36 px-3 py-2">Affected Service</th>
-                  <th className="w-24 px-3 py-2">Severity</th>
-                  <th className="w-28 px-3 py-2">Status</th>
-                  <th className="w-40 px-3 py-2">Start Time</th>
-                  <th className="w-40 px-3 py-2">Date Created</th>
-                  <th className="w-16 px-3 py-2 text-right">Actions</th>
+                <tr>
+                  <th>Incident</th>
+                  <th>Affected Service</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Start Time</th>
+                  <th>Date Created</th>
+                  <th style={{ textAlign: "right" }}>
+                    Actions
+                  </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-border text-[13px]">
+              <tbody>
                 {filteredIncidents.map((inc) => (
                   <tr
                     key={inc.incident_id}
-                    onClick={() => navigate(`/incidents/${inc.incident_id}`)}
-                    className="cursor-pointer hover:bg-bg"
+                    onClick={() =>
+                      navigate(`/incidents/${inc.incident_id}`)
+                    }
                   >
-                    <td className="px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
+                    <td>
+                      <div className="incidents-table-incident">
                         <IdPill id={inc.incident_id} />
 
                         <Link
                           to={`/incidents/${inc.incident_id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="truncate font-medium text-ink hover:text-accent"
+                          className="incidents-table-title"
                         >
                           {inc.title}
                         </Link>
                       </div>
                     </td>
 
-                    <td className="max-w-[160px] truncate px-3 py-2 font-mono text-[12px] text-muted">
+                    <td className="incidents-table-service">
                       {inc.affected_service || "—"}
                     </td>
 
-                    <td className="px-3 py-2">
+                    <td>
                       <SeverityBadge severity={inc.severity} />
                     </td>
 
-                    <td className="px-3 py-2">
+                    <td>
                       <IncidentStatusBadge status={inc.status} />
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-[12px] text-muted">
+                    <td className="incidents-table-date">
                       {formatDateTime(inc.started_at)}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-[12px] text-muted">
+                    <td className="incidents-table-date">
                       {formatDateTime(inc.created_at)}
                     </td>
 
                     <td
-                      className="px-3 py-2 text-right"
+                      style={{ textAlign: "right" }}
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         type="button"
+                        className="incidents-delete-button"
                         onClick={() => {
                           setDeleteError("");
                           setDeleteTarget(inc);
                         }}
                         title="Delete incident"
-                        aria-label={`Delete incident ${inc.title || inc.incident_id}`}
-                        className="inline-flex items-center justify-center rounded-[4px] border border-border bg-surface p-1.5 text-muted hover:border-danger-border hover:bg-danger-bg hover:text-danger cursor-pointer"
+                        aria-label={`Delete incident ${
+                          inc.title || inc.incident_id
+                        }`}
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={15} />
                       </button>
                     </td>
                   </tr>
@@ -349,44 +414,49 @@ export default function IncidentsListPage() {
             </table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-border bg-surface-muted px-3 py-2 text-[12px] text-muted">
+          {/* PAGINATION */}
+          <div className="incidents-pagination">
             <span>
-              Showing {filteredIncidents.length} of {incidents.length} loaded
+              Showing {filteredIncidents.length} of{" "}
+              {incidents.length} loaded
               {offset > 0 ? ` (offset ${offset})` : ""}
             </span>
 
-            <div className="flex items-center gap-1.5">
+            <div className="incidents-pagination-controls">
               <button
                 type="button"
                 disabled={!hasPrev}
                 onClick={() =>
-                  setOffset((prev) => Math.max(0, prev - PAGE_LIMIT))
+                  setOffset((prev) =>
+                    Math.max(0, prev - PAGE_LIMIT)
+                  )
                 }
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border bg-surface px-2 py-1 text-ink hover:bg-neutral-bg disabled:cursor-not-allowed disabled:opacity-40"
+                className="incidents-page-button"
               >
-                <ChevronLeft size={16} />
-                <span>Previous</span>
+                <ChevronLeft size={15} />
+                Previous
               </button>
 
               <button
                 type="button"
                 disabled={!hasNext}
-                onClick={() => setOffset((prev) => prev + PAGE_LIMIT)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border bg-surface px-2 py-1 text-ink hover:bg-neutral-bg disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() =>
+                  setOffset((prev) => prev + PAGE_LIMIT)
+                }
+                className="incidents-page-button"
               >
-                <span>Next</span>
-                <ChevronRight size={16} />
+                Next
+                <ChevronRight size={15} />
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
+      {/* DELETE CONFIRMATION DIALOG */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(32, 38, 45, 0.35)" }}
+          className="incidents-dialog-backdrop"
           onClick={() => {
             if (!deleting) setDeleteTarget(null);
           }}
@@ -395,59 +465,54 @@ export default function IncidentsListPage() {
             role="dialog"
             aria-modal="true"
             aria-label="Confirm incident deletion"
-            className="w-full max-w-md rounded-lg border border-border bg-surface p-5"
+            className="incidents-dialog"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-semibold text-ink">
-                  Delete incident?
-                </h3>
-                <p className="mt-1 text-sm text-muted">
-                  This will permanently remove{" "}
-                  <span className="font-medium text-ink">
-                    {deleteTarget.title || "this incident"}
-                  </span>
-                  , along with all uploaded evidence, chunks, and investigation state.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDeleteTarget(null)}
-                aria-label="Close dialog"
-                className="p-1 text-muted hover:text-ink disabled:opacity-50 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+            <div className="incidents-dialog-title">
+              Delete incident?
             </div>
 
-            <p className="mt-3 rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-muted break-all">
-              {deleteTarget.incident_id}
+            <p className="incidents-dialog-description">
+              This will permanently remove{" "}
+              <strong>
+                {deleteTarget.title || "this incident"}
+              </strong>
+              , along with all uploaded evidence, chunks, and
+              investigation state.
             </p>
 
+            <div className="incidents-dialog-id">
+              {deleteTarget.incident_id}
+            </div>
+
             {deleteError && (
-              <p className="mt-3 text-xs text-danger">{deleteError}</p>
+              <p className="incidents-dialog-description">
+                {deleteError}
+              </p>
             )}
 
-            <div className="mt-5 flex items-center justify-end gap-2">
+            <div className="incidents-dialog-actions">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-md border border-border bg-surface px-3.5 py-2 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                className="incidents-dialog-button"
               >
                 Cancel
               </button>
+
               <button
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                className="incidents-dialog-button incidents-dialog-button-danger"
               >
                 {deleting ? (
                   <>
-                    <Loader2 size={14} className="animate-spin" />
+                    <Loader2
+                      size={14}
+                      className="animate-spin"
+                    />
                     Deleting...
                   </>
                 ) : (

@@ -6,10 +6,11 @@ import {
   LayoutDashboard,
   AlertTriangle,
   RefreshCw,
-  Waves,
+  ChevronRight,
 } from "lucide-react";
 
 import { checkHealth } from "../api/client";
+import "./Layout.css";
 
 function BackendStatusIndicator() {
   const [state, setState] = useState({
@@ -51,33 +52,30 @@ function BackendStatusIndicator() {
       type="button"
       onClick={verify}
       title={state.error || "Click to check backend connection"}
-      className="flex w-full items-center gap-2.5 border border-border px-3 py-2.5 text-left transition-colors hover:bg-surface-muted"
+      className="layout-status-card"
     >
       <span
-        className={`h-2 w-2 shrink-0 rounded-full ${
-          connected
-            ? "bg-success"
-            : loading
-              ? "bg-muted"
-              : "bg-danger"
+        className={`layout-status-dot ${
+          connected ? "connected" : loading ? "loading" : "disconnected"
         }`}
       />
 
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-ink">
+      <span className="layout-status-content">
+        <span className="layout-status-title">
           {connected
             ? "Backend connected"
             : loading
               ? "Checking backend..."
               : "Backend disconnected"}
         </span>
-        <span className="mt-0.5 block text-[11px] text-muted">
+
+        <span className="layout-status-subtitle">
           {connected ? "API operational" : "Click to recheck"}
         </span>
       </span>
 
       {!connected && !loading && (
-        <RefreshCw size={13} className="text-muted" />
+        <RefreshCw size={14} className="layout-status-refresh" />
       )}
     </button>
   );
@@ -99,29 +97,23 @@ export default function Layout() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-bg text-text">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
+    <div className="rootwave-layout">
+      <aside className="rootwave-sidebar">
         {/* Brand */}
-        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
-          <Waves size={21} strokeWidth={1.8} className="text-accent" />
-
-          <div>
-            <h1 className="text-[17px] font-semibold tracking-tight text-ink">
-              RootWave
+        <div className="rootwave-brand">
+          <div className="rootwave-brand-text">
+            <h1>
+              RootWave<span>AI</span>
             </h1>
-            <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-muted">
-              Operations Platform
-            </p>
+            <p>INTELLIGENCE PLATFORM</p>
           </div>
         </div>
 
         {/* Navigation */}
-        <div className="px-3 pt-7">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-            Workspace
-          </p>
+        <div className="rootwave-navigation">
+          <p className="rootwave-section-label">WORKSPACE</p>
 
-          <nav className="space-y-1" aria-label="Main navigation">
+          <nav className="rootwave-nav-list" aria-label="Main navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
 
@@ -131,15 +123,12 @@ export default function Layout() {
                   to={item.path}
                   end={item.end}
                   className={({ isActive }) =>
-                    `relative flex items-center gap-3 border-l-2 px-3 py-2.5 text-[13px] transition-colors ${
-                      isActive
-                        ? "border-accent bg-surface-muted font-semibold text-ink"
-                        : "border-transparent text-muted hover:bg-surface-muted hover:text-ink"
-                    }`
+                    `rootwave-nav-item ${isActive ? "active" : ""}`
                   }
                 >
-                  <Icon size={16} strokeWidth={1.8} />
-                  {item.label}
+                  <Icon size={18} strokeWidth={1.9} />
+                  <span>{item.label}</span>
+                  <ChevronRight className="rootwave-nav-arrow" size={15} />
                 </NavLink>
               );
             })}
@@ -147,37 +136,39 @@ export default function Layout() {
         </div>
 
         {/* System status */}
-        <div className="mt-auto border-t border-border p-4">
-          <div className="mb-3 flex items-center gap-2 px-1">
-            <Activity size={14} className="text-muted" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-              System status
-            </span>
+        <div className="rootwave-sidebar-bottom">
+          <div className="rootwave-system-heading">
+            <Activity size={15} />
+            <span>SYSTEM STATUS</span>
           </div>
 
           <BackendStatusIndicator />
 
-          <p className="mt-4 px-1 text-[10px] text-muted">
-            RootWave AI
-          </p>
+          <div className="rootwave-sidebar-footer">
+            <div className="rootwave-footer-brand">
+              <span className="rootwave-footer-dot" />
+              RootWave AI
+            </div>
+            <span>Operations Platform</span>
+          </div>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-7">
-          <p className="text-xs text-muted">
-            Enterprise Operations <span className="mx-1.5">/</span> SRE
+      <div className="rootwave-main">
+        <header className="rootwave-topbar">
+          <p>
+            Enterprise Operations <span>/</span> SRE
           </p>
 
-          <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+          <div className="rootwave-topbar-status">
+            <span />
             Operations Console
           </div>
         </header>
 
-        <main className="w-full flex-1 px-7 py-7">
-          <div className="mx-auto max-w-[1400px]">
+        <main className="rootwave-main-content">
+          <div className="rootwave-page-container">
             <Outlet />
           </div>
         </main>

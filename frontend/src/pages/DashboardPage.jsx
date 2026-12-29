@@ -16,6 +16,7 @@ import {
 
 import { deleteIncident, listIncidents } from "../api/client";
 import { SeverityBadge, IncidentStatusBadge } from "../components/StatusBadge";
+import "./DashboardPage.css";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -34,53 +35,92 @@ function formatDate(value) {
 
 function MetricCard({ label, value, description, icon: Icon }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">{label}</p>
-        <Icon size={18} className="text-muted" />
+    <article className="dashboard-metric">
+      <div className="dashboard-metric-top">
+        <p className="dashboard-metric-label">{label}</p>
+
+        <div className="dashboard-metric-icon">
+          <Icon size={19} />
+        </div>
       </div>
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-muted">{description}</p>
-    </div>
+
+      <p className="dashboard-metric-value">{value}</p>
+      <p className="dashboard-metric-description">{description}</p>
+    </article>
   );
 }
 
-function NewIncidentButton({ children = "New Incident", className = "" }) {
+function NewIncidentButton({ children = "New Incident" }) {
   return (
     <Link
       to="/incidents/new"
-      className={className}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "8px",
-        minHeight: "40px",
-        padding: "0 16px",
-        backgroundColor: "#263e5b",
-        color: "#ffffff",
-        fontSize: "13px",
-        fontWeight: 600,
-        lineHeight: "1.5",
-        borderRadius: "6px",
-        textDecoration: "none",
-        whiteSpace: "nowrap",
-      }}
+      className="dashboard-action dashboard-action-primary"
     >
-      <Plus size={16} color="#ffffff" />
-      <span
-        style={{
-          color: "#ffffff",
-          display: "inline",
-          visibility: "visible",
-          opacity: 1,
-        }}
-      >
-        {children}
-      </span>
+      <Plus size={16} />
+      {children}
     </Link>
+  );
+}
+
+/* Custom geometric AI-core symbol */
+function AICoreSymbol() {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      width="48"
+      height="48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="RootWave AI core"
+      role="img"
+    >
+      {/* Outer hexagonal structure */}
+      <path
+        d="M50 5 L87 26.5 L87 69.5 L50 91 L13 69.5 L13 26.5 Z"
+        stroke="white"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        opacity="0.95"
+      />
+
+      {/* Inner geometric structure */}
+      <path
+        d="M50 20 L74 34 L74 62 L50 76 L26 62 L26 34 Z"
+        stroke="white"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        opacity="0.65"
+      />
+
+      {/* Connected nodes */}
+      <path
+        d="M50 20 V39 M74 34 L61 43 M74 62 L61 57 M50 76 V61 M26 62 L39 57 M26 34 L39 43"
+        stroke="white"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+
+      {/* Central AI core */}
+      <circle
+        cx="50"
+        cy="50"
+        r="11"
+        fill="white"
+        fillOpacity="0.18"
+        stroke="white"
+        strokeWidth="2.5"
+      />
+
+      <circle cx="50" cy="50" r="4" fill="white" />
+
+      {/* Outer connection points */}
+      <circle cx="50" cy="5" r="3" fill="white" />
+      <circle cx="87" cy="26.5" r="3" fill="white" />
+      <circle cx="87" cy="69.5" r="3" fill="white" />
+      <circle cx="50" cy="91" r="3" fill="white" />
+      <circle cx="13" cy="69.5" r="3" fill="white" />
+      <circle cx="13" cy="26.5" r="3" fill="white" />
+    </svg>
   );
 }
 
@@ -95,16 +135,22 @@ export default function DashboardPage() {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget || deleting) return;
+
     setDeleting(true);
     setDeleteError("");
     setDeleteNotice("");
 
     try {
       await deleteIncident(deleteTarget.incident_id);
+
       const removedTitle = deleteTarget.title || deleteTarget.incident_id;
+
       setIncidents((prev) =>
-        prev.filter((item) => item.incident_id !== deleteTarget.incident_id)
+        prev.filter(
+          (item) => item.incident_id !== deleteTarget.incident_id
+        )
       );
+
       setDeleteTarget(null);
       setDeleteNotice(`Deleted incident "${removedTitle}".`);
     } catch (err) {
@@ -132,46 +178,57 @@ export default function DashboardPage() {
     loadIncidents();
   }, [loadIncidents]);
 
-  const metrics = useMemo(() => ({
-    total: incidents.length,
-    open: incidents.filter((item) => item.status === "OPEN").length,
-    investigating: incidents.filter(
-      (item) => item.status === "INVESTIGATING"
-    ).length,
-    resolved: incidents.filter(
-      (item) => item.status === "RESOLVED" || item.status === "CLOSED"
-    ).length,
-  }), [incidents]);
+  const metrics = useMemo(
+    () => ({
+      total: incidents.length,
+      open: incidents.filter((item) => item.status === "OPEN").length,
+      investigating: incidents.filter(
+        (item) => item.status === "INVESTIGATING"
+      ).length,
+      resolved: incidents.filter(
+        (item) => item.status === "RESOLVED" || item.status === "CLOSED"
+      ).length,
+    }),
+    [incidents]
+  );
 
   const recentIncidents = [...incidents]
-    .sort((a, b) => {
-      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-    })
+    .sort(
+      (a, b) =>
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    )
     .slice(0, 5);
 
   return (
-    <div className="space-y-7">
-      <section className="flex flex-wrap items-start justify-between gap-4">
+    <div className="dashboard-page">
+
+      {/* Dashboard heading */}
+      <section className="dashboard-heading">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-            Operations
+          <p className="dashboard-eyebrow">
+            RootWave / Operations Center
           </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
-            Dashboard
+
+          <h1 className="dashboard-title">
+            Dashboard Overview
           </h1>
-          <p className="mt-1 text-sm text-muted">
+
+          <p className="dashboard-subtitle">
             Monitor production incidents and investigation activity.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="dashboard-actions">
           <button
             type="button"
             onClick={loadIncidents}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
+            className="dashboard-action"
           >
-            <RefreshCw size={15} />
+            <RefreshCw
+              size={15}
+              className={loading ? "animate-spin" : ""}
+            />
             Refresh
           </button>
 
@@ -179,12 +236,18 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* Error message */}
       {error && (
-        <div className="flex items-start gap-3 rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger">
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+        <div className="dashboard-message dashboard-message-error">
+          <AlertCircle size={18} />
+
           <div>
-            <p className="font-semibold">Unable to load dashboard data</p>
+            <p className="font-semibold">
+              Unable to load dashboard data
+            </p>
+
             <p className="mt-1">{error}</p>
+
             <button
               type="button"
               onClick={loadIncidents}
@@ -196,62 +259,68 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Delete error */}
       {deleteError && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger">
+        <div className="dashboard-message dashboard-message-error justify-between">
           <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
+            <AlertCircle size={16} />
             <span>{deleteError}</span>
           </div>
+
           <button
             type="button"
             onClick={() => setDeleteError("")}
             aria-label="Dismiss delete error"
-            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
           >
             <X size={15} />
           </button>
         </div>
       )}
 
+      {/* Delete success */}
       {deleteNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-lg border border-success-border bg-success-bg px-4 py-3 text-sm text-success"
+          className="dashboard-message dashboard-message-success justify-between"
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="shrink-0" />
+            <CheckCircle2 size={16} />
             <span>{deleteNotice}</span>
           </div>
+
           <button
             type="button"
             onClick={() => setDeleteNotice("")}
             aria-label="Dismiss notification"
-            className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
           >
             <X size={15} />
           </button>
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Metrics */}
+      <section className="dashboard-metrics">
         <MetricCard
           label="Total incidents"
           value={loading ? "—" : metrics.total}
           description="Incidents recorded"
           icon={Activity}
         />
+
         <MetricCard
           label="Open incidents"
           value={loading ? "—" : metrics.open}
           description="Awaiting investigation"
           icon={AlertCircle}
         />
+
         <MetricCard
           label="Investigating"
           value={loading ? "—" : metrics.investigating}
           description="Currently being investigated"
           icon={Clock3}
         />
+
         <MetricCard
           label="Resolved / Closed"
           value={loading ? "—" : metrics.resolved}
@@ -260,85 +329,132 @@ export default function DashboardPage() {
         />
       </section>
 
-      <section className="overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      {/* Operations feature panel */}
+      <section className="dashboard-feature">
+        <div className="dashboard-feature-copy">
+          <p className="dashboard-feature-label">
+            <Activity size={13} className="inline mr-2" />
+            RootWave Intelligence
+          </p>
+
+          <h2 className="dashboard-feature-title">
+            Your operations, connected.
+            <br />
+            Your incidents, understood.
+          </h2>
+
+          <p className="dashboard-feature-description">
+            Track production incidents, follow investigation progress
+            and bring operational intelligence into one workspace.
+          </p>
+        </div>
+
+        <div className="dashboard-feature-visual">
+          <div className="dashboard-orbit">
+            <div className="dashboard-orbit-core">
+              <AICoreSymbol />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Recent incidents */}
+      <section className="dashboard-recent">
+        <div className="dashboard-recent-header">
           <div>
-            <h2 className="font-semibold text-ink">Recent incidents</h2>
-            <p className="mt-1 text-xs text-muted">
+            <h2 className="dashboard-recent-title">
+              Recent incidents
+            </h2>
+
+            <p className="dashboard-recent-subtitle">
               Latest production incidents from your records
             </p>
           </div>
 
-          <Link
-            to="/incidents"
-            className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
-          >
+          <Link to="/incidents" className="dashboard-view-all">
             View all incidents
             <ArrowUpRight size={15} />
           </Link>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted">
-            Loading incident records...
+          <div className="dashboard-empty">
+            <Loader2
+              size={24}
+              className="mx-auto animate-spin text-accent"
+            />
+
+            <p className="mt-3 text-sm text-muted">
+              Loading incident records...
+            </p>
           </div>
         ) : recentIncidents.length === 0 ? (
-          <div className="px-5 py-12 text-center">
-            <Activity size={26} className="mx-auto text-muted" />
-            <h3 className="mt-3 font-semibold text-ink">
+          <div className="dashboard-empty">
+            <div className="dashboard-empty-icon">
+              <Activity size={25} />
+            </div>
+
+            <h3 className="dashboard-empty-title">
               No incidents recorded yet
             </h3>
-            <p className="mt-1 text-sm text-muted">
+
+            <p className="dashboard-empty-text">
               Create an incident to begin your first investigation.
             </p>
-            <NewIncidentButton
-              className="mt-4"
-              children="Create incident"
-            />
+
+            <div className="mt-5">
+              <NewIncidentButton>
+                Create incident
+              </NewIncidentButton>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-surface-muted text-xs text-muted">
+            <table className="dashboard-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3 font-medium">Incident</th>
-                  <th className="px-5 py-3 font-medium">Service</th>
-                  <th className="px-5 py-3 font-medium">Severity</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="px-5 py-3 font-medium">Created</th>
-                  <th className="px-5 py-3 font-medium text-right w-20">Actions</th>
+                  <th>Incident</th>
+                  <th>Service</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+
+              <tbody>
                 {recentIncidents.map((incident) => (
-                  <tr
-                    key={incident.incident_id}
-                    className="hover:bg-surface-muted/60"
-                  >
-                    <td className="px-5 py-4">
+                  <tr key={incident.incident_id}>
+                    <td>
                       <Link
                         to={`/incidents/${incident.incident_id}`}
-                        className="font-medium text-ink hover:text-accent"
+                        className="dashboard-incident-link"
                       >
                         {incident.title || "Untitled incident"}
                       </Link>
-                      <p className="mt-1 font-mono text-xs text-muted">
+
+                      <p className="dashboard-incident-id">
                         {incident.incident_id}
                       </p>
                     </td>
-                    <td className="px-5 py-4 text-muted">
+
+                    <td className="text-muted">
                       {incident.affected_service || "—"}
                     </td>
-                    <td className="px-5 py-4">
+
+                    <td>
                       <SeverityBadge severity={incident.severity} />
                     </td>
-                    <td className="px-5 py-4">
+
+                    <td>
                       <IncidentStatusBadge status={incident.status} />
                     </td>
-                    <td className="px-5 py-4 text-xs text-muted">
+
+                    <td className="text-muted text-xs">
                       {formatDate(incident.created_at)}
                     </td>
-                    <td className="px-5 py-4 text-right">
+
+                    <td className="text-right">
                       <button
                         type="button"
                         onClick={() => {
@@ -346,8 +462,10 @@ export default function DashboardPage() {
                           setDeleteTarget(incident);
                         }}
                         title="Delete incident"
-                        aria-label={`Delete incident ${incident.title || incident.incident_id}`}
-                        className="inline-flex items-center justify-center rounded-md border border-border bg-surface p-1.5 text-muted hover:border-danger-border hover:bg-danger-bg hover:text-danger cursor-pointer"
+                        aria-label={`Delete incident ${
+                          incident.title || incident.incident_id
+                        }`}
+                        className="dashboard-delete-button"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -360,10 +478,10 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {/* Delete confirmation */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(32, 38, 45, 0.35)" }}
+          className="dashboard-dialog-backdrop"
           onClick={() => {
             if (!deleting) setDeleteTarget(null);
           }}
@@ -372,55 +490,66 @@ export default function DashboardPage() {
             role="dialog"
             aria-modal="true"
             aria-label="Confirm incident deletion"
-            className="w-full max-w-md rounded-lg border border-border bg-surface p-5"
+            className="dashboard-dialog"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-ink">
+                <h3 className="text-lg font-bold text-ink">
                   Delete incident?
                 </h3>
-                <p className="mt-1 text-sm text-muted">
+
+                <p className="mt-2 text-sm text-muted leading-6">
                   This will permanently remove{" "}
-                  <span className="font-medium text-ink">
+                  <span className="font-semibold text-ink">
                     {deleteTarget.title || "this incident"}
                   </span>
-                  , along with all uploaded evidence, chunks, and investigation state.
+                  , along with all uploaded evidence, chunks, and
+                  investigation state.
                 </p>
               </div>
+
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
                 aria-label="Close dialog"
-                className="p-1 text-muted hover:text-ink disabled:opacity-50 cursor-pointer"
+                className="p-1 text-muted hover:text-ink"
               >
-                <X size={16} />
+                <X size={17} />
               </button>
             </div>
 
-            <p className="mt-3 rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-muted break-all">
+            <p className="mt-4 rounded-lg border border-border bg-surface-muted px-3 py-3 font-mono text-xs text-muted break-all">
               {deleteTarget.incident_id}
             </p>
 
             {deleteError && (
-              <p className="mt-3 text-xs text-danger">{deleteError}</p>
+              <p className="mt-3 text-xs text-danger">
+                {deleteError}
+              </p>
             )}
 
-            <div className="mt-5 flex items-center justify-end gap-2">
+            <div className="dashboard-dialog-actions">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-md border border-border bg-surface px-3.5 py-2 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-50 cursor-pointer"
+                className="dashboard-action"
               >
                 Cancel
               </button>
+
               <button
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                className="dashboard-action dashboard-action-primary"
+                style={{
+                  background: "linear-gradient(145deg, #bd5550, #963b38)",
+                  borderColor: "#963b38",
+                  boxShadow: "0 4px 0 #78302e !important",
+                }}
               >
                 {deleting ? (
                   <>
@@ -430,7 +559,7 @@ export default function DashboardPage() {
                 ) : (
                   <>
                     <Trash2 size={14} />
-                    Delete Incident
+                    Delete incident
                   </>
                 )}
               </button>

@@ -1,0 +1,350 @@
+
+/* ============================================
+   ROOTWAVE AI — REVIEW TAB 3D REDESIGN
+   Warm Beige + Ocean Teal
+============================================ */
+
+.review-tab {
+  --rv-bg: #fffefa;
+  --rv-beige: #f5f1e8;
+  --rv-teal: #36969a;
+  --rv-deep: #287f83;
+  --rv-dark: #236f73;
+  --rv-text: #294447;
+  --rv-muted: #78898a;
+  --rv-line: rgba(54, 150, 154, 0.2);
+
+  width: 100%;
+  color: var(--rv-text);
+  animation: rvEnter 0.5s ease both;
+}
+
+@keyframes rvEnter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* TOP REVIEW HEADER */
+.review-tab > div:first-child {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fffefa 0%, #f1f7f4 55%, #e5f1ed 100%) !important;
+  border: 1px solid rgba(54, 150, 154, 0.25) !important;
+  border-radius: 18px !important;
+  padding: 22px !important;
+  box-shadow:
+    0 3px 0 rgba(35, 111, 115, 0.12),
+    0 9px 18px rgba(35, 111, 115, 0.09),
+    0 22px 42px rgba(35, 111, 115, 0.09),
+    inset 0 1px 0 #ffffff !important;
+}
+
+.review-tab > div:first-child::after {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  right: -75px;
+  top: -105px;
+  background: radial-gradient(circle, rgba(54,150,154,0.16), transparent 70%);
+  pointer-events: none;
+}
+
+.review-tab > div:first-child h2 {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: var(--rv-dark) !important;
+  letter-spacing: -0.4px;
+}
+
+/* REJECT ALL */
+.review-tab > div:first-child button {
+  padding: 10px 15px !important;
+  border-radius: 10px !important;
+  box-shadow:
+    0 3px 0 rgba(150, 60, 60, 0.13),
+    0 7px 14px rgba(150, 60, 60, 0.08) !important;
+}
+
+/* DECISION NOTICE */
+.review-tab > div:nth-child(2) {
+  border-radius: 12px !important;
+  padding: 14px 17px !important;
+  box-shadow:
+    0 4px 12px rgba(35, 111, 115, 0.07),
+    inset 0 1px 0 rgba(255,255,255,0.8) !important;
+}
+
+/* CONSOLIDATED SUMMARY */
+.review-tab > div.bg-surface:has(> div.text-muted) {
+  position: relative;
+  padding: 20px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg, #fffefa, #edf6f2) !important;
+  border: 1px solid rgba(54, 150, 154, 0.22) !important;
+  box-shadow:
+    0 4px 0 rgba(35,111,115,0.10),
+    0 12px 25px rgba(35,111,115,0.09),
+    0 22px 35px rgba(35,111,115,0.055),
+    inset 0 1px 0 white !important;
+}
+
+.review-tab > div.bg-surface:has(> div.text-muted)::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 4px;
+  background: linear-gradient(90deg, var(--rv-teal), #9ccbc0);
+  border-radius: 10px;
+  margin-bottom: 13px;
+}
+
+.review-tab > div.bg-surface:has(> div.text-muted) p {
+  color: #405b5c !important;
+  font-size: 13px !important;
+  line-height: 1.8 !important;
+}
+
+/* HYPOTHESIS COLLECTION */
+.review-tab > div.space-y-3 {
+  display: flex;
+  flex-direction: column;
+  gap: 19px !important;
+}
+
+/* INDIVIDUAL HYPOTHESIS CARD */
+.review-tab > div.space-y-3 > div {
+  position: relative;
+  overflow: hidden;
+  border-radius: 17px !important;
+  border: 1px solid rgba(54, 150, 154, 0.24) !important;
+  background: linear-gradient(145deg, #fffefa 0%, #f6f8f2 100%) !important;
+  box-shadow:
+    0 4px 0 rgba(35, 111, 115, 0.12),
+    0 9px 17px rgba(35, 111, 115, 0.08),
+    0 19px 30px rgba(35, 111, 115, 0.07),
+    inset 0 1px 0 #ffffff !important;
+  transform: translateY(0);
+  transition:
+    transform 0.28s ease,
+    box-shadow 0.28s ease,
+    border-color 0.28s ease !important;
+}
+
+.review-tab > div.space-y-3 > div:hover {
+  transform: translateY(-4px);
+  border-color: rgba(54, 150, 154, 0.45) !important;
+  box-shadow:
+    0 5px 0 rgba(35, 111, 115, 0.13),
+    0 14px 23px rgba(35, 111, 115, 0.12),
+    0 27px 42px rgba(35, 111, 115, 0.10),
+    inset 0 1px 0 white !important;
+}
+
+/* HYPOTHESIS CARD TOP BUTTON */
+.review-tab > div.space-y-3 > div > button:first-child {
+  position: relative;
+  width: 100%;
+  min-height: 90px;
+  padding: 19px 20px !important;
+  background: linear-gradient(115deg, #fffefa, #eff6f2) !important;
+  border: none !important;
+  border-radius: 16px 16px 0 0 !important;
+  transition: background 0.25s ease !important;
+}
+
+.review-tab > div.space-y-3 > div > button:first-child:hover {
+  background: linear-gradient(115deg, #f8faf4, #e6f2ed) !important;
+}
+
+.review-tab > div.space-y-3 > div > button:first-child > div {
+  align-items: flex-start;
+}
+
+/* RANK BADGE */
+.review-tab span[class*="bg-surface-muted"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 29px;
+  min-height: 26px;
+  border-radius: 8px !important;
+  color: var(--rv-dark) !important;
+  background: linear-gradient(145deg, #dceee8, #c6e1d9) !important;
+  border: 1px solid rgba(54,150,154,0.22) !important;
+  box-shadow: 0 2px 4px rgba(35,111,115,0.09);
+}
+
+/* HYPOTHESIS TITLE */
+.review-tab > div.space-y-3 > div > button:first-child
+  div[class*="text-[14px]"] {
+  color: #244f50 !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+  line-height: 1.65 !important;
+}
+
+/* VERDICT BADGES */
+.review-tab span[class*="rounded-[4px]"][class*="border"] {
+  border-radius: 7px !important;
+  padding: 4px 8px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 4px rgba(30, 70, 70, 0.05);
+}
+
+/* EXPANDED HYPOTHESIS BODY */
+.review-tab > div.space-y-3 > div > div.border-t {
+  padding: 22px !important;
+  background: linear-gradient(180deg, #f5f8f3 0%, #fffefa 100%) !important;
+  border-top: 1px solid rgba(54,150,154,0.20) !important;
+  display: flex;
+  flex-direction: column;
+  gap: 17px !important;
+}
+
+/* SECTION LABELS */
+.review-tab > div.space-y-3 > div > div.border-t
+  div[class*="text-[12px]"][class*="font-medium"] {
+  color: var(--rv-dark) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.65px;
+  margin-bottom: 7px;
+}
+
+/* REASONING / EVALUATION TEXT */
+.review-tab > div.space-y-3 > div > div.border-t p {
+  color: #4b6261 !important;
+  font-size: 13px !important;
+  line-height: 1.8 !important;
+}
+
+/* SCORE BREAKDOWN */
+.review-tab span[class*="font-mono"][class*="bg-bg"] {
+  padding: 6px 10px !important;
+  border-radius: 8px !important;
+  background: #eaf3ed !important;
+  border: 1px solid rgba(54,150,154,0.17) !important;
+  color: var(--rv-dark) !important;
+  box-shadow: 0 2px 5px rgba(35,111,115,0.06);
+}
+
+/* CLAIMS AND VALIDATION PANELS */
+.review-tab > div.space-y-3 > div > div.border-t
+  div[class*="bg-bg"][class*="rounded"] {
+  padding: 15px !important;
+  border-radius: 13px !important;
+  background: linear-gradient(145deg, #fffefa, #edf4ef) !important;
+  border: 1px solid rgba(54,150,154,0.18) !important;
+  box-shadow:
+    0 3px 0 rgba(35,111,115,0.07),
+    0 8px 16px rgba(35,111,115,0.055),
+    inset 0 1px 0 #fff !important;
+}
+
+/* EVIDENCE PANELS */
+.review-tab > div.space-y-3 > div > div.border-t > div.grid > div {
+  padding: 16px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(54,150,154,0.20) !important;
+  background: linear-gradient(145deg, #fffefa, #eef5f0) !important;
+  box-shadow:
+    0 3px 0 rgba(35,111,115,0.08),
+    0 9px 18px rgba(35,111,115,0.07),
+    inset 0 1px 0 #fff !important;
+}
+
+/* EVIDENCE ITEM CARDS */
+.review-tab div[class*="max-h-60"] > div {
+  padding: 11px !important;
+  margin: 7px 0;
+  border-radius: 9px !important;
+  background: linear-gradient(145deg, #fffefa, #f1f6f0) !important;
+  border: 1px solid rgba(54,150,154,0.15) !important;
+  box-shadow:
+    0 2px 0 rgba(35,111,115,0.06),
+    0 5px 10px rgba(35,111,115,0.05) !important;
+}
+
+/* EVIDENCE CONTENT */
+.review-tab div[class*="max-h-60"] p {
+  color: #4b6261 !important;
+  line-height: 1.65 !important;
+  overflow-wrap: anywhere;
+}
+
+/* EVIDENCE GAPS */
+.review-tab > div.space-y-3 > div > div.border-t
+  div[class*="bg-bg"][class*="rounded"]:has(ul) {
+  background: linear-gradient(145deg, #fffdf3, #f7f1dc) !important;
+  border-color: rgba(190, 155, 73, 0.25) !important;
+}
+
+/* FOOTER ACTION AREA */
+.review-tab > div.space-y-3 > div > div.border-t > div:last-child {
+  padding-top: 16px !important;
+  border-top: 1px solid rgba(54,150,154,0.17) !important;
+}
+
+/* APPROVE BUTTON */
+.review-tab button[class*="bg-accent"] {
+  padding: 11px 18px !important;
+  border-radius: 10px !important;
+  color: white !important;
+  background: linear-gradient(145deg, #49a9a6, #287f83) !important;
+  border: 1px solid rgba(35,111,115,0.45) !important;
+  box-shadow:
+    0 4px 0 #1d6669,
+    0 8px 15px rgba(35,111,115,0.22),
+    inset 0 1px 0 rgba(255,255,255,0.3) !important;
+  font-weight: 750 !important;
+}
+
+.review-tab button[class*="bg-accent"]:hover {
+  transform: translateY(-3px);
+  background: linear-gradient(145deg, #58b6b0, #328e90) !important;
+  box-shadow:
+    0 5px 0 #1d6669,
+    0 13px 20px rgba(35,111,115,0.26),
+    inset 0 1px 0 rgba(255,255,255,0.35) !important;
+}
+
+.review-tab button[class*="bg-accent"]:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1d6669 !important;
+}
+
+/* GENERAL TEXT */
+.review-tab p {
+  overflow-wrap: anywhere;
+}
+
+.review-tab h2,
+.review-tab h3 {
+  color: var(--rv-dark);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .review-tab > div.space-y-3 > div > button:first-child {
+    padding: 15px !important;
+  }
+
+  .review-tab > div.space-y-3 > div > div.border-t {
+    padding: 15px !important;
+  }
+
+  .review-tab > div.space-y-3 > div > div.border-t > div.grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-tab,
+  .review-tab * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

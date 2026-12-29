@@ -19,6 +19,7 @@ import {
   SeverityBadge,
 } from "../components/StatusBadge";
 import { formatDateTime } from "../utils/format";
+import "./IncidentDetailPage.css";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -31,6 +32,7 @@ const TABS = [
 export default function IncidentDetailPage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+
   const activeTab = TABS.some((t) => t.id === searchParams.get("tab"))
     ? searchParams.get("tab")
     : "overview";
@@ -81,11 +83,8 @@ export default function IncidentDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <Link
-          to="/incidents"
-          className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
-        >
+      <div className="incident-detail-page">
+        <Link to="/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>Back to incidents</span>
         </Link>
@@ -96,11 +95,8 @@ export default function IncidentDetailPage() {
 
   if (error || !incident) {
     return (
-      <div className="space-y-4">
-        <Link
-          to="/incidents"
-          className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
-        >
+      <div className="incident-detail-page">
+        <Link to="/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>Back to incidents</span>
         </Link>
@@ -117,113 +113,116 @@ export default function IncidentDetailPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <Link
-          to="/incidents"
-          className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
-        >
+    <div className="incident-detail-page">
+      <div className="incident-detail-heading">
+        <Link to="/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>All Incidents</span>
         </Link>
 
-        <div className="mt-2 bg-surface border border-border rounded-[8px] p-4 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <IdPill id={incident.incident_id} />
-            <h1 className="rw-serif text-[20px] font-normal text-ink tracking-tight">
-              {incident.title}
-            </h1>
+        <section className="incident-hero-card">
+          <div className="incident-hero-top">
+            <div className="incident-hero-identity">
+              <span className="incident-hero-label">INCIDENT DETAILS</span>
+              <div className="incident-hero-title-row">
+                <IdPill id={incident.incident_id} />
+                <h1>{incident.title}</h1>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted">
-            <div className="inline-flex items-center gap-1.5">
-              <span>Severity</span>
+          <div className="incident-hero-metadata">
+            <div className="incident-meta-item">
+              <span className="incident-meta-label">Severity</span>
               <SeverityBadge severity={incident.severity} />
             </div>
-            <div className="inline-flex items-center gap-1.5">
-              <span>Status</span>
+
+            <div className="incident-meta-item">
+              <span className="incident-meta-label">Status</span>
               <IncidentStatusBadge status={incident.status} />
             </div>
-            <div>
-              <span>Affected Service </span>
-              <span className="font-mono text-ink">
+
+            <div className="incident-meta-item">
+              <span className="incident-meta-label">Affected Service</span>
+              <span className="incident-meta-value">
                 {incident.affected_service || "—"}
               </span>
             </div>
-            <div>
-              <span>Started At </span>
-              <span className="font-mono text-ink">
+
+            <div className="incident-meta-item">
+              <span className="incident-meta-label">Started At</span>
+              <span className="incident-meta-value">
                 {formatDateTime(incident.started_at)}
               </span>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div className="border-b border-border flex items-center gap-5">
+      <nav className="incident-tabs" aria-label="Incident sections">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
+
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => setTab(tab.id)}
-              className={`pb-2 text-[13px] font-medium border-b-2 -mb-px cursor-pointer ${
-                isActive
-                  ? "border-accent text-ink"
-                  : "border-transparent text-muted hover:text-ink"
-              }`}
+              className={`incident-tab ${isActive ? "active" : ""}`}
+              aria-current={isActive ? "page" : undefined}
             >
               {tab.label}
             </button>
           );
         })}
+      </nav>
+
+      <div className="incident-tab-content">
+        {activeTab === "overview" && (
+          <OverviewTab
+            incident={incident}
+            stateData={stateData}
+            stateLoading={stateLoading}
+            stateError={stateError}
+            onRefreshState={loadState}
+          />
+        )}
+
+        {activeTab === "evidence" && (
+          <EvidenceTab
+            incidentId={incident.incident_id}
+            onEvidenceUploaded={loadState}
+          />
+        )}
+
+        {activeTab === "pipeline" && (
+          <PipelineTab
+            incidentId={incident.incident_id}
+            stateData={stateData}
+            onInvestigationComplete={loadState}
+          />
+        )}
+
+        {activeTab === "review" && (
+          <ReviewTab
+            incidentId={incident.incident_id}
+            stateData={stateData}
+            loading={stateLoading}
+            error={stateError}
+            onRefresh={loadState}
+          />
+        )}
+
+        {activeTab === "state" && (
+          <StateTab
+            incidentId={incident.incident_id}
+            stateData={stateData}
+            loading={stateLoading}
+            error={stateError}
+            onRefresh={loadState}
+          />
+        )}
       </div>
-
-      {activeTab === "overview" && (
-        <OverviewTab
-          incident={incident}
-          stateData={stateData}
-          stateLoading={stateLoading}
-          stateError={stateError}
-          onRefreshState={loadState}
-        />
-      )}
-
-      {activeTab === "evidence" && (
-        <EvidenceTab
-          incidentId={incident.incident_id}
-          onEvidenceUploaded={loadState}
-        />
-      )}
-
-      {activeTab === "pipeline" && (
-        <PipelineTab
-          incidentId={incident.incident_id}
-          stateData={stateData}
-          onInvestigationComplete={loadState}
-        />
-      )}
-
-      {activeTab === "review" && (
-        <ReviewTab
-          incidentId={incident.incident_id}
-          stateData={stateData}
-          loading={stateLoading}
-          error={stateError}
-          onRefresh={loadState}
-        />
-      )}
-
-      {activeTab === "state" && (
-        <StateTab
-          incidentId={incident.incident_id}
-          stateData={stateData}
-          loading={stateLoading}
-          error={stateError}
-          onRefresh={loadState}
-        />
-      )}
     </div>
   );
 }
