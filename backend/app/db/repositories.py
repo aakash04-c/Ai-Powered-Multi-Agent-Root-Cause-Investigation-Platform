@@ -1,11 +1,12 @@
 
-from typing import List, Optional, Sequence, Tuple
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 from uuid import UUID
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from app.db.models import EvidenceChunk, EvidenceItem, Incident
+from app.db.models import EvidenceChunk, EvidenceItem, Incident, PostmortemReport
 from app.schemas.evidence import EvidenceCreate
 from app.schemas.incident import IncidentCreate, IncidentUpdate
 
@@ -394,4 +395,220 @@ def list_chunks_for_incident(
         .offset(offset)
     )
     return list(db.execute(statement).scalars().all())
+
+
+def _format_bullets(items: Sequence[Any], empty_text: str = "None") -> str:
+    cleaned = [str(item).strip() for item in items if str(item).strip()]
+    if not cleaned:
+        return f"- {empty_text}"
+    return "\n".join(f"- {item}" for item in cleaned)
+
+
+def build_postmortem_markdown(
+    *,
+    incident: Incident,
+    review_status: str,
+    approved_hypothesis_id: Optional[str] = None,
+    root_cause_title: Optional[str] = None,
+    investigation_summary: Optional[str] = None,
+    evaluation_summary: Optional[str] = None,
+    confidence_score: Optional[float] = None,
+    verdict: Optional[str] = None,
+    score_breakdown: Optional[Dict[str, Any]] = None,
+    claims_verified: Sequence[str] = (),
+    claims_contradicted: Sequence[str] = (),
+    supporting_evidence_ids: Sequence[str] = (),
+    contradicting_evidence_ids: Sequence[str] = (),
+    evidence_gaps: Sequence[str] = (),
+    reviewer_notes: Optional[str] = None,
+    reviewed_at: Optional[datetime] = None,
+) -> str:
+    """Build a structured Markdown postmortem report from review & agent outputs."""
+    ts = (reviewed_at or datetime.now(timezone.utc)).strftime("%Y-%m-%d %H:%M:%S UTC")
+    started = (
+        incident.started_at.strftime("%Y-%m-%d %H:%M:%S UTC")
+        if incident.started_at
+        else "N/A"
+    )
+    ended = (
+        incident.ended_at.strftime("%Y-%m-%d %H:%M:%S UTC")
+        if incident.ended_at
+        else "Ongoing / Not specified"
+    )
+    score_str = (
+        f"{round(float(confidence_score) * 100)}%"
+        if confidence_score is not None
+        else "N/A"
+    )
+
+    lines = [
+        f"# Incident Postmortem: {incident.title}",
+        "",
+        f"- **Incident ID:** `{incident.incident_id}`",
+        f"- **Severity:** {incident.severity}",
+        f"- **Affected Service:** {incident.affected_service or 'N/A'}",
+        f"- **Started At:** {started}",
+        f"- **Ended At:** {ended}",
+        f"- **Review Decision:** {review_status}",
+        f"- **Reviewed At:** {ts}",
+        "",
+    ]
+
+    if investigation_summary:
+        lines.extend(["## Investigation Summary", "", investigation_summary.strip(), ""])
+
+    if review_status == "APPROVED":
+        lines.extend(
+            [
+                "## Confirmed Root Cause",
+                "",
+                f"- **Hypothesis ID:** `{approved_hypothesis_id or 'N/A'}`",
+                f"- **Verdict:** {verdict or 'SUPPORTED'}",
+                f"- **Confidence Score:** {score_str}",
+                "",
+                root_cause_title or "No root cause statement provided.",
+                "",
+            ]
+        )
+        if evaluation_summary:
+            lines.extend(["## Challenge & Timeline Evaluation", "", evaluation_summary.strip(), ""])
+        if score_breakdown:
+            parts = [f"{k}={v:.2f}" if isinstance(v, (int, float)) else f"{k}={v}" for k, v in score_breakdown.items()]
+            lines.extend([f"**Score Breakdown:** {', '.join(parts)}", ""])
+        lines.extend(
+            [
+                "## Verified Claims",
+                "",
+                _format_bullets(claims_verified, "No verified claims recorded."),
+                "",
+                "## Contradicted / Unverified Claims",
+                "",
+                _format_bullets(claims_contradicted, "None."),
+                "",
+                "## Supporting Evidence IDs",
+                "",
+                _format_bullets([f"`{eid}`" for eid in supporting_evidence_ids], "None cited."),
+                "",
+                "## Contradicting Evidence IDs",
+                "",
+                _format_bullets([f"`{eid}`" for eid in contradicting_evidence_ids], "None cited."),
+                "",
+                "## Evidence Gaps",
+                "",
+                _format_bullets(evidence_gaps, "No evidence gaps noted."),
+                "",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "## Review Outcome",
+                "",
+                "All proposed root-cause hypotheses were rejected during human review. Further manual investigation is required.",
+                "",
+            ]
+        )
+
+    if reviewer_notes and reviewer_notes.strip():
+        lines.extend(["## Reviewer Notes", "", reviewer_notes.strip(), ""])
+
+    return "\n".join(lines).strip() + "\n"
+
+
+def get_postmortem_report(
+    db: Session,
+    incident_id: UUID,
+) -> Optional[PostmortemReport]:
+    statement = select(PostmortemReport).where(
+        PostmortemReport.incident_id == incident_id
+    )
+    return db.execute(statement).scalar_one_or_none()
+
+
+def upsert_postmortem_report(
+    db: Session,
+    *,
+    incident_id: UUID,
+    review_status: str,
+    approved_hypothesis_id: Optional[str] = None,
+    root_cause_title: Optional[str] = None,
+    investigation_summary: Optional[str] = None,
+    evaluation_summary: Optional[str] = None,
+    confidence_score: Optional[float] = None,
+    verdict: Optional[str] = None,
+    score_breakdown: Optional[Dict[str, Any]] = None,
+    validation_summary: Optional[Dict[str, Any]] = None,
+    claims_verified: Optional[List[str]] = None,
+    claims_contradicted: Optional[List[str]] = None,
+    supporting_evidence_ids: Optional[List[str]] = None,
+    contradicting_evidence_ids: Optional[List[str]] = None,
+    evidence_gaps: Optional[List[str]] = None,
+    reviewer_notes: Optional[str] = None,
+    report_markdown: Optional[str] = None,
+) -> Optional[PostmortemReport]:
+    """Create or update the postmortem report for an incident and sync incident status."""
+    normalized_status = str(review_status).strip().upper()
+    if normalized_status not in ("APPROVED", "REJECTED"):
+        raise ValueError(f"Invalid review_status '{review_status}'; expected APPROVED or REJECTED.")
+
+    incident = get_incident(db, incident_id)
+    if incident is None:
+        return None
+
+    now = datetime.now(timezone.utc)
+    verified = list(claims_verified or [])
+    contradicted = list(claims_contradicted or [])
+    supp_ids = list(supporting_evidence_ids or [])
+    contra_ids = list(contradicting_evidence_ids or [])
+    gaps = list(evidence_gaps or [])
+
+    markdown = report_markdown or build_postmortem_markdown(
+        incident=incident,
+        review_status=normalized_status,
+        approved_hypothesis_id=approved_hypothesis_id,
+        root_cause_title=root_cause_title,
+        investigation_summary=investigation_summary,
+        evaluation_summary=evaluation_summary,
+        confidence_score=confidence_score,
+        verdict=verdict,
+        score_breakdown=score_breakdown,
+        claims_verified=verified,
+        claims_contradicted=contradicted,
+        supporting_evidence_ids=supp_ids,
+        contradicting_evidence_ids=contra_ids,
+        evidence_gaps=gaps,
+        reviewer_notes=reviewer_notes,
+        reviewed_at=now,
+    )
+
+    report = get_postmortem_report(db, incident_id)
+    if report is None:
+        report = PostmortemReport(incident_id=incident_id, review_status=normalized_status)
+        db.add(report)
+
+    report.review_status = normalized_status
+    report.approved_hypothesis_id = approved_hypothesis_id
+    report.root_cause_title = root_cause_title
+    report.investigation_summary = investigation_summary
+    report.evaluation_summary = evaluation_summary
+    report.confidence_score = confidence_score
+    report.verdict = verdict
+    report.score_breakdown = score_breakdown
+    report.validation_summary = validation_summary
+    report.claims_verified = verified
+    report.claims_contradicted = contradicted
+    report.supporting_evidence_ids = supp_ids
+    report.contradicting_evidence_ids = contra_ids
+    report.evidence_gaps = gaps
+    report.reviewer_notes = reviewer_notes
+    report.report_markdown = markdown
+    report.reviewed_at = now
+    report.updated_at = now
+
+    incident.status = "RESOLVED" if normalized_status == "APPROVED" else "OPEN"
+    incident.updated_at = now
+
+    db.commit()
+    db.refresh(report)
+    return report
 
