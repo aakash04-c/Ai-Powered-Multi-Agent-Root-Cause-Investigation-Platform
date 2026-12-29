@@ -6,6 +6,7 @@ import DashboardPage from "./pages/DashboardPage";
 import IncidentDetailPage from "./pages/IncidentDetailPage";
 import IncidentsListPage from "./pages/IncidentsListPage";
 import NewIncidentPage from "./pages/NewIncidentPage";
+import AIAssistant from "./pages/AIAssistant";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/incidents" element={<IncidentsListPage />} />
           <Route path="/incidents/new" element={<NewIncidentPage />} />
           <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+          <Route path="/assistant" element={<AIAssistant />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ChevronRight,
+  BrainCircuit,
 } from "lucide-react";
 
 import { checkHealth } from "../api/client";
@@ -94,12 +95,16 @@ export default function Layout() {
       path: "/incidents",
       icon: AlertTriangle,
     },
+    {
+      label: "AI Assistant",
+      path: "/assistant",
+      icon: BrainCircuit,
+    },
   ];
 
   return (
     <div className="rootwave-layout">
       <aside className="rootwave-sidebar">
-        {/* Brand */}
         <div className="rootwave-brand">
           <div className="rootwave-brand-text">
             <h1>
@@ -109,7 +114,6 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Navigation */}
         <div className="rootwave-navigation">
           <p className="rootwave-section-label">WORKSPACE</p>
 
@@ -135,7 +139,6 @@ export default function Layout() {
           </nav>
         </div>
 
-        {/* System status */}
         <div className="rootwave-sidebar-bottom">
           <div className="rootwave-system-heading">
             <Activity size={15} />
@@ -154,7 +157,6 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Main content */}
       <div className="rootwave-main">
         <header className="rootwave-topbar">
           <p>
