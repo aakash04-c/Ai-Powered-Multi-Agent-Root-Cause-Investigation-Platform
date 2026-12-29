@@ -48,3 +48,9 @@ class InvestigationState(TypedDict, total=False):
     top_ranked_hypotheses: List[Dict[str, Any]]
     ranked_hypotheses: List[Dict[str, Any]]
     api_limit_warnings: Annotated[List[Any], _resettable_list_reducer]
+
+    # Human Review & Postmortem
+    review_status: Optional[str]
+    approved_hypothesis_id: Optional[str]
+    reviewer_notes: Optional[str]
+    postmortem_report_id: Optional[str]
