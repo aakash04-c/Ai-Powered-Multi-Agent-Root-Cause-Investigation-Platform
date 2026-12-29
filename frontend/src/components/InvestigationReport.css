@@ -1,0 +1,400 @@
+
+.ir-report {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  color: #29434a;
+}
+
+.ir-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ir-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #368b89;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+  margin-bottom: 10px;
+}
+
+.ir-header h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 800;
+  color: #25434a;
+}
+
+.ir-header p {
+  margin: 7px 0 0;
+  font-size: 12px;
+  color: #829597;
+}
+
+.ir-completed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #e4f3eb;
+  color: #328365;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ir-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ir-summary-card,
+.ir-section {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(113, 157, 153, 0.18);
+  border-radius: 17px;
+  box-shadow: 0 7px 22px rgba(42, 75, 77, 0.045);
+}
+
+.ir-summary-card {
+  padding: 16px;
+  min-width: 0;
+}
+
+.ir-summary-card > span {
+  display: block;
+  font-size: 11px;
+  color: #84989a;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.ir-summary-card > strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 21px;
+  color: #286c70;
+}
+
+.ir-summary-card .ir-severity {
+  font-size: 17px;
+  color: #c17a40;
+}
+
+.ir-progress-track {
+  height: 6px;
+  border-radius: 20px;
+  background: #e8eeee;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.ir-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #367f83, #80bdb0);
+}
+
+.ir-section {
+  padding: 19px;
+  min-width: 0;
+}
+
+.ir-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ir-section-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #e9f3ef;
+  color: #39827f;
+}
+
+.ir-section-heading > div:last-child > span {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #8a9d9e;
+  margin-bottom: 4px;
+}
+
+.ir-section-heading h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #29474c;
+  font-weight: 750;
+}
+
+.ir-root-cause {
+  background: linear-gradient(135deg, #f0f7f1, #ffffff);
+  border-color: #d8e9df;
+}
+
+.ir-root-cause h4 {
+  margin: 17px 0 8px;
+  color: #286c70;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.ir-root-cause > p {
+  margin: 0;
+  color: #708588;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.ir-section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: #43827f;
+}
+
+.ir-hypothesis-list,
+.ir-evidence-list,
+.ir-service-list,
+.ir-recommendation-list,
+.ir-timeline {
+  margin-top: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ir-hypothesis {
+  padding: 14px;
+  border: 1px solid #e7eeee;
+  border-radius: 13px;
+  background: #fcfdfc;
+}
+
+.ir-hypothesis-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.ir-rank {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #e8f3ef;
+  color: #38827f;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ir-hypothesis-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ir-hypothesis-info h4 {
+  margin: 2px 0 5px;
+  font-size: 13px;
+  color: #35545a;
+}
+
+.ir-hypothesis-info p {
+  margin: 0;
+  color: #819294;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ir-hypothesis-top > strong {
+  font-size: 14px;
+  color: #37827f;
+  white-space: nowrap;
+}
+
+.ir-evidence-label {
+  display: inline-block;
+  margin-top: 9px;
+  font-size: 10px;
+  color: #6d9290;
+  font-weight: 700;
+}
+
+.ir-evidence-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid #e8eeee;
+  border-radius: 12px;
+  color: #498481;
+}
+
+.ir-evidence-item > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ir-evidence-item strong {
+  display: block;
+  font-size: 12px;
+  color: #38565b;
+}
+
+.ir-evidence-item p {
+  margin: 5px 0 0;
+  color: #849596;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ir-evidence-item > span {
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+
+.ir-supporting {
+  background: #e5f3eb;
+  color: #398266;
+}
+
+.ir-contradicting {
+  background: #fff0e6;
+  color: #bd8050;
+}
+
+.ir-service-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 11px;
+  background: #f8faf8;
+  border: 1px solid #edf0ed;
+}
+
+.ir-service-item > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #488481;
+}
+
+.ir-service-item strong {
+  font-size: 12px;
+  color: #405d60;
+}
+
+.ir-service-item > span {
+  font-size: 10px;
+  font-weight: 750;
+  color: #b17b4d;
+}
+
+.ir-recommendation {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.ir-recommendation > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #e8f3ef;
+  color: #37817e;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ir-recommendation p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #637d7f;
+  line-height: 1.6;
+}
+
+.ir-timeline-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #468780;
+}
+
+.ir-timeline-item span {
+  flex: 1;
+  font-size: 12px;
+  color: #536e70;
+}
+
+.ir-timeline-item strong {
+  font-size: 10px;
+  color: #418568;
+}
+
+.ir-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f0f5f2;
+  color: #718b87;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.ir-disclaimer svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .ir-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ir-section {
+    padding: 14px;
+  }
+
+  .ir-header h2 {
+    font-size: 19px;
+  }
+
+  .ir-evidence-item {
+    flex-wrap: wrap;
+  }
+}

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import AICore3D from "../components/AICore3D";
+import InvestigationReport from "../components/InvestigationReport";
 
 import {
   createIncident,
@@ -295,7 +296,7 @@ export default function AIAssistant() {
     }
   };
 
-  // 4. Poll backend for investigation progress.
+  // Poll backend for investigation progress.
   useEffect(() => {
     if (!incidentId) return;
 
@@ -313,6 +314,10 @@ export default function AIAssistant() {
 
       try {
         const result = await getInvestigationState(incidentId);
+         console.log(
+  "INVESTIGATION RESPONSE:",
+  JSON.stringify(result, null, 2)
+);
 
         if (!active) return;
 
@@ -708,33 +713,23 @@ export default function AIAssistant() {
               )}
             </div>
           </div>
-
-          <div className="investigation-results-card">
-            <div className="investigation-progress-heading">
-              <div className="investigation-section-icon">
-                <CheckCircle2 size={18} />
-              </div>
-              <div>
-                <h3>Investigation Results</h3>
-                <span>Backend response</span>
-              </div>
-            </div>
-
-            <div className="investigation-empty-state compact">
-              {investigationState ? (
-                <pre className="assistant-json-result">
-                  {JSON.stringify(investigationState, null, 2)}
-                </pre>
-              ) : (
-                <p>
-                  Root cause hypotheses, evidence correlations,
-                  confidence scores and recommendations will appear
-                  here when the backend returns them.
-                </p>
-              )}
-            </div>
-          </div>
         </aside>
+      </div>
+
+      {/* Investigation Report Preview */}
+      <div className="investigation-results-card">
+        <div className="investigation-progress-heading">
+          <div className="investigation-results-title">
+            <h3>Investigation Results</h3>
+            <span>Live investigation report</span>
+          </div>
+        </div>
+
+        <div className="investigation-report-container">
+  <InvestigationReport
+    investigationState={investigationState}
+  />
+</div>
       </div>
 
       <p className="assistant-disclaimer">
