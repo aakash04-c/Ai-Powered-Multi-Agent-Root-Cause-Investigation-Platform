@@ -3,10 +3,12 @@ from decimal import Decimal
 import logging
 import threading
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from langgraph.types import Command
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -63,6 +65,43 @@ def _fetch_aggregated_report(db: Session, incident_id_str: str) -> Optional[Dict
         return row[0] if row and isinstance(row[0], dict) else None
     except Exception:
         return None
+
+
+class ReviewSubmitRequest(BaseModel):
+    decision: Literal["APPROVED", "REJECTED"]
+    hypothesis_id: Optional[str] = None
+    notes: Optional[str] = None
+
+    @field_validator("decision", mode="before")
+    @classmethod
+    def normalize_decision(cls, value: Any) -> str:
+        return str(value or "").strip().upper()
+
+
+class PostmortemReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    report_id: UUID
+    incident_id: UUID
+    review_status: str
+    approved_hypothesis_id: Optional[str] = None
+    root_cause_title: Optional[str] = None
+    investigation_summary: Optional[str] = None
+    evaluation_summary: Optional[str] = None
+    confidence_score: Optional[float] = None
+    verdict: Optional[str] = None
+    score_breakdown: Optional[Dict[str, Any]] = None
+    validation_summary: Optional[Dict[str, Any]] = None
+    claims_verified: List[str] = Field(default_factory=list)
+    claims_contradicted: List[str] = Field(default_factory=list)
+    supporting_evidence_ids: List[str] = Field(default_factory=list)
+    contradicting_evidence_ids: List[str] = Field(default_factory=list)
+    evidence_gaps: List[str] = Field(default_factory=list)
+    reviewer_notes: Optional[str] = None
+    report_markdown: Optional[str] = None
+    reviewed_at: datetime
+    created_at: datetime
+    updated_at: datetime
 
 
 def _run_background_investigation(
@@ -352,6 +391,18 @@ def get_investigation_state(
                     "aggregation_error": saved_state.get("aggregation_error"),
                     "contradiction_status": saved_state.get("contradiction_status"),
                     "contradiction_error": saved_state.get("contradiction_error"),
+                    "review_status": saved_state.get("review_status")
+                    or (
+                        "PENDING_REVIEW"
+                        if saved_state.get("contradiction_status") == "COMPLETED"
+                        and (
+                            saved_state.get("top_ranked_hypotheses")
+                            or saved_state.get("ranked_hypotheses")
+                        )
+                        else None
+                    ),
+                    "approved_hypothesis_id": saved_state.get("approved_hypothesis_id"),
+                    "postmortem_report_id": saved_state.get("postmortem_report_id"),
                     "top_ranked_hypotheses": saved_state.get("top_ranked_hypotheses", []),
                     "api_limit_warnings": saved_state.get("api_limit_warnings", []),
                     "is_running": is_running,
@@ -515,3 +566,208 @@ def get_orchestration_plan(
         "orchestrator_plan": plan,
         "orchestration_error": orchestration_error,
     }
+
+
+def _save_postmortem_fallback(
+    db: Session,
+    *,
+    incident_id: UUID,
+    incident_id_str: str,
+    saved_state: Dict[str, Any],
+    decision: str,
+    hypothesis_id: Optional[str],
+    notes: Optional[str],
+):
+    """Persist a postmortem when no active LangGraph interrupt is pending."""
+    candidates = (
+        saved_state.get("top_ranked_hypotheses")
+        or saved_state.get("ranked_hypotheses")
+        or []
+    )
+    chosen: Dict[str, Any] = {}
+    approved_id = hypothesis_id.strip() if isinstance(hypothesis_id, str) and hypothesis_id.strip() else None
+
+    if decision == "APPROVED":
+        if not candidates:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No ranked hypotheses available to approve. Run the investigation first.",
+            )
+        if approved_id:
+            for item in candidates:
+                if isinstance(item, dict) and str(item.get("hypothesis_id") or "").strip() == approved_id:
+                    chosen = item
+                    break
+            if not chosen:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Hypothesis '{approved_id}' was not found in ranked candidates.",
+                )
+        else:
+            chosen = candidates[0] if isinstance(candidates[0], dict) else {}
+            if chosen.get("hypothesis_id"):
+                approved_id = str(chosen["hypothesis_id"]).strip()
+    else:
+        approved_id = None
+
+    agg_report = _fetch_aggregated_report(db, incident_id_str)
+    investigation_summary = (
+        agg_report.get("investigation_summary")
+        if isinstance(agg_report, dict)
+        else None
+    )
+    evidence_gaps: List[str] = []
+    if decision == "APPROVED":
+        if isinstance(chosen.get("evidence_gaps"), list):
+            evidence_gaps = list(chosen["evidence_gaps"])
+        elif isinstance(agg_report, dict) and approved_id:
+            for ch in agg_report.get("consolidated_hypotheses") or []:
+                if isinstance(ch, dict) and str(ch.get("hypothesis_id") or "").strip() == approved_id:
+                    evidence_gaps = list(ch.get("evidence_gaps") or [])
+                    break
+
+    eval_parts = [
+        str(p).strip()
+        for p in (chosen.get("summary"), chosen.get("reasoning"))
+        if isinstance(p, str) and p.strip()
+    ]
+    evaluation_summary = "\n\n".join(eval_parts) if eval_parts else None
+    raw_score = chosen.get("score")
+    confidence_score = float(raw_score) if isinstance(raw_score, (int, float)) else None
+
+    return repositories.upsert_postmortem_report(
+        db,
+        incident_id=incident_id,
+        review_status=decision,
+        approved_hypothesis_id=approved_id,
+        root_cause_title=chosen.get("hypothesis") if decision == "APPROVED" else None,
+        investigation_summary=investigation_summary,
+        evaluation_summary=evaluation_summary if decision == "APPROVED" else None,
+        confidence_score=confidence_score if decision == "APPROVED" else None,
+        verdict=chosen.get("verdict") if decision == "APPROVED" else None,
+        score_breakdown=chosen.get("score_breakdown") if decision == "APPROVED" else None,
+        validation_summary=chosen.get("validation_summary") if decision == "APPROVED" else None,
+        claims_verified=list(chosen.get("claims_verified") or []) if decision == "APPROVED" else [],
+        claims_contradicted=list(chosen.get("claims_contradicted") or []) if decision == "APPROVED" else [],
+        supporting_evidence_ids=list(chosen.get("supporting_evidence_ids") or []) if decision == "APPROVED" else [],
+        contradicting_evidence_ids=list(chosen.get("contradicting_evidence_ids") or []) if decision == "APPROVED" else [],
+        evidence_gaps=evidence_gaps if decision == "APPROVED" else [],
+        reviewer_notes=notes.strip() if isinstance(notes, str) and notes.strip() else None,
+    )
+
+
+@router.post(
+    "/{incident_id}/review",
+    response_model=PostmortemReportResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Submit human review decision (approve or reject) and finalize postmortem",
+)
+def submit_human_review(
+    incident_id: UUID,
+    payload: ReviewSubmitRequest,
+    db: Session = Depends(get_db),
+) -> PostmortemReportResponse:
+    incident = repositories.get_incident(db, incident_id)
+    if not incident:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident '{incident_id}' not found",
+        )
+
+    incident_id_str = str(incident.incident_id)
+    with _active_runs_lock:
+        if incident_id_str in _active_runs:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Investigation is still running. Wait for it to finish before submitting review.",
+            )
+        cached_state = _latest_results.get(incident_id_str)
+
+    thread_id = _thread_id(incident_id)
+    checkpointer = get_checkpointer()
+    saved_state: Dict[str, Any] = dict(cached_state or {})
+    resumed_via_graph = False
+
+    if checkpointer is not None:
+        config = {"configurable": {"thread_id": thread_id}}
+        graph = build_investigation_graph(checkpointer=checkpointer)
+        try:
+            snapshot = graph.get_state(config)
+            if snapshot is not None and isinstance(snapshot.values, dict):
+                saved_state = dict(snapshot.values)
+            has_pending_interrupt = bool(
+                snapshot is not None
+                and getattr(snapshot, "next", None)
+                and "human_review" in snapshot.next
+            )
+            if has_pending_interrupt:
+                resume_payload = {
+                    "decision": payload.decision,
+                    "hypothesis_id": payload.hypothesis_id,
+                    "notes": payload.notes,
+                }
+                result = graph.invoke(Command(resume=resume_payload), config=config)
+                if isinstance(result, dict):
+                    with _active_runs_lock:
+                        _latest_results[incident_id_str] = result
+                resumed_via_graph = True
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except Exception as exc:
+            logger.warning(
+                "Graph resume failed for incident '%s', falling back to direct persistence: %s",
+                incident_id_str,
+                exc,
+            )
+
+    if resumed_via_graph:
+        db.expire_all()
+        report = repositories.get_postmortem_report(db, incident_id)
+    else:
+        report = _save_postmortem_fallback(
+            db,
+            incident_id=incident_id,
+            incident_id_str=incident_id_str,
+            saved_state=saved_state,
+            decision=payload.decision,
+            hypothesis_id=payload.hypothesis_id,
+            notes=payload.notes,
+        )
+
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to save postmortem report.",
+        )
+
+    return PostmortemReportResponse.model_validate(report)
+
+
+@router.get(
+    "/{incident_id}/postmortem",
+    response_model=PostmortemReportResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve the finalized postmortem report for an incident",
+)
+def get_postmortem_report(
+    incident_id: UUID,
+    db: Session = Depends(get_db),
+) -> PostmortemReportResponse:
+    incident = repositories.get_incident(db, incident_id)
+    if not incident:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Incident '{incident_id}' not found",
+        )
+
+    report = repositories.get_postmortem_report(db, incident_id)
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Postmortem report has not been created for this incident yet.",
+        )
+
+    return PostmortemReportResponse.model_validate(report)
