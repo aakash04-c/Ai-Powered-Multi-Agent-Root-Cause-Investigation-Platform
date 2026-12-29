@@ -280,3 +280,133 @@ def test_mark_ready_with_unready_data():
     result = mark_ready(state)
 
     assert result["status"] != "ready"
+
+ # Testing node 12 human_review
+
+import pytest
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, StateGraph
+from langgraph.types import Command
+
+from app.workflow.nodes import human_review
+from app.workflow.state import InvestigationState
+
+
+def _build_human_review_test_graph():
+    g = StateGraph(InvestigationState)
+    g.add_node("human_review", human_review)
+    g.set_entry_point("human_review")
+    g.add_edge("human_review", END)
+    return g.compile(checkpointer=MemorySaver())
+
+
+def _sample_ranked():
+    return [
+        {"rank": 1, "hypothesis_id": "HYP-001", "hypothesis": "DB pool exhausted", "score": 0.91},
+        {"rank": 2, "hypothesis_id": "HYP-002", "hypothesis": "Bad config deploy", "score": 0.72},
+    ]
+
+
+def test_human_review_empty_candidates_auto_rejects():
+    result = human_review({
+        "incident_id": "INC-001",
+        "top_ranked_hypotheses": [],
+        "ranked_hypotheses": [],
+    })
+    assert result["review_status"] == "REJECTED"
+    assert result["approved_hypothesis_id"] is None
+
+
+def test_human_review_interrupts_and_approves_selected_id():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-approve-explicit"}}
+
+    paused = graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    assert "__interrupt__" in paused
+    payload = paused["__interrupt__"][0].value
+    assert payload["incident_id"] == "INC-001"
+    assert len(payload["hypotheses"]) == 2
+
+    resumed = graph.invoke(
+        Command(resume={"decision": "approved", "hypothesis_id": "HYP-002", "notes": "  Confirmed in logs  "}),
+        config=cfg,
+    )
+    assert resumed["review_status"] == "APPROVED"
+    assert resumed["approved_hypothesis_id"] == "HYP-002"
+    assert resumed["reviewer_notes"] == "Confirmed in logs"
+
+
+def test_human_review_approve_defaults_to_top_ranked():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-approve-default"}}
+
+    graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    resumed = graph.invoke(
+        Command(resume={"decision": "APPROVED", "notes": "   "}),
+        config=cfg,
+    )
+    assert resumed["review_status"] == "APPROVED"
+    assert resumed["approved_hypothesis_id"] == "HYP-001"
+    assert resumed["reviewer_notes"] is None
+
+
+def test_human_review_falls_back_to_ranked_hypotheses():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-fallback"}}
+
+    graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": [], "ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    resumed = graph.invoke(Command(resume={"decision": "APPROVED"}), config=cfg)
+    assert resumed["approved_hypothesis_id"] == "HYP-001"
+
+
+def test_human_review_reject_clears_hypothesis_id():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-reject"}}
+
+    graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    resumed = graph.invoke(
+        Command(resume={"decision": "rejected", "hypothesis_id": "HYP-001", "notes": "Need more evidence"}),
+        config=cfg,
+    )
+    assert resumed["review_status"] == "REJECTED"
+    assert resumed["approved_hypothesis_id"] is None
+    assert resumed["reviewer_notes"] == "Need more evidence"
+
+
+def test_human_review_invalid_decision_raises():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-invalid"}}
+
+    graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    with pytest.raises(ValueError, match="Invalid review decision"):
+        graph.invoke(Command(resume={"decision": "MAYBE"}), config=cfg)
+
+
+def test_human_review_unknown_hypothesis_id_raises():
+    graph = _build_human_review_test_graph()
+    cfg = {"configurable": {"thread_id": "hr-test-unknown-id"}}
+
+    graph.invoke(
+        {"incident_id": "INC-001", "top_ranked_hypotheses": _sample_ranked()},
+        config=cfg,
+    )
+    with pytest.raises(ValueError, match="not in ranked candidates"):
+        graph.invoke(
+            Command(resume={"decision": "APPROVED", "hypothesis_id": "HYP-999"}),
+            config=cfg,
+        )
