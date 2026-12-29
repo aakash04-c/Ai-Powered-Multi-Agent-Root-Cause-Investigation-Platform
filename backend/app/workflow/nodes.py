@@ -41,6 +41,10 @@ def receive_incident (state:dict)-> dict:
         "contradiction_status": None,
         "contradiction_error": None,
         "top_ranked_hypotheses": [],
+        "review_status": None,
+        "approved_hypothesis_id": None,
+        "reviewer_notes": None,
+        "postmortem_report_id": None,
         "ranked_hypotheses": [],
         "hypothesis_findings": [RESET_SENTINEL],
         "api_limit_warnings": [RESET_SENTINEL],
@@ -245,9 +249,10 @@ def generate_context_summary(state: dict) -> dict:
     return result
 
 
+
 # NODE 6: Orchestrate Tasks (consumes ONLY context_summary; never retrieves RAG chunks)
 from langgraph.graph import END
-from langgraph.types import Send
+from langgraph.types import Send, interrupt
 
 from app.orchestrator import (
     OrchestratorBlockedError,
@@ -478,3 +483,76 @@ def contradiction_agent(state: dict) -> dict:
     if warnings:
         out["api_limit_warnings"] = warnings
     return out
+
+# NODE 12: Human Review (interrupt & resume checkpoint)
+def human_review(state: dict) -> dict:
+    """Pause workflow execution for a human reviewer's decision on ranked hypotheses."""
+    incident_id = state.get("incident_id")
+    candidates = (
+        state.get("top_ranked_hypotheses")
+        or state.get("ranked_hypotheses")
+        or []
+    )
+
+    # 1. Early exit if no hypotheses exist (do not wait for human input)
+    if not candidates:
+        return {
+            "review_status": "REJECTED",
+            "approved_hypothesis_id": None,
+            "reviewer_notes": None,
+        }
+
+    # 2. Pause execution and send incident ID + candidates to the reviewer
+    decision = interrupt(
+        {
+            "incident_id": incident_id,
+            "hypotheses": candidates,
+        }
+    )
+
+    # 3. Validate resumed payload
+    if not isinstance(decision, dict):
+        raise ValueError("Human review decision must be a dictionary.")
+
+    raw_decision = str(decision.get("decision") or "").strip().upper()
+    if raw_decision not in ("APPROVED", "REJECTED"):
+        raise ValueError(
+            f"Invalid review decision '{raw_decision}'. Expected 'APPROVED' or 'REJECTED'."
+        )
+
+    # 4. Extract and normalize optional reviewer notes
+    raw_notes = decision.get("notes")
+    notes = (
+        raw_notes.strip()
+        if isinstance(raw_notes, str) and raw_notes.strip()
+        else None
+    )
+
+    # 5. Determine approved_hypothesis_id
+    if raw_decision == "APPROVED":
+        requested_id = decision.get("hypothesis_id")
+        if isinstance(requested_id, str) and requested_id.strip():
+            chosen_id = requested_id.strip()
+            candidate_ids = {
+                str(c.get("hypothesis_id")).strip()
+                for c in candidates
+                if isinstance(c, dict) and c.get("hypothesis_id")
+            }
+            if candidate_ids and chosen_id not in candidate_ids:
+                raise ValueError(
+                    f"Selected hypothesis_id '{chosen_id}' is not in ranked candidates."
+                )
+        else:
+            # Default to top-ranked hypothesis when no ID is supplied
+            first = candidates[0] if isinstance(candidates[0], dict) else {}
+            default_id = first.get("hypothesis_id")
+            chosen_id = str(default_id).strip() if default_id else None
+    else:
+        chosen_id = None
+
+    # 6. Write back to InvestigationState
+    return {
+        "review_status": raw_decision,
+        "approved_hypothesis_id": chosen_id,
+        "reviewer_notes": notes,
+    }
