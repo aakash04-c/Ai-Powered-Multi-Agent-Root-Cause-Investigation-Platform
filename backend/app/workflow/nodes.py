@@ -556,3 +556,135 @@ def human_review(state: dict) -> dict:
         "approved_hypothesis_id": chosen_id,
         "reviewer_notes": notes,
     }
+
+
+# NODE 13: Finalize Postmortem Report (DB persistence, no LLM)
+def finalize_postmortem(state: dict) -> dict:
+    """Persist the human-reviewed postmortem report and update incident status."""
+    from datetime import datetime, timezone
+    from uuid import UUID
+
+    from sqlalchemy import text
+
+    from app.db.database import SessionLocal
+    from app.db.repositories import upsert_postmortem_report
+
+    incident_id_raw = str(state.get("incident_id") or "").strip()
+    if not incident_id_raw:
+        return {
+            "status": "failed",
+            "errors": list(state.get("errors") or [])
+            + ["finalize_postmortem: Missing incident_id in state."],
+        }
+
+    try:
+        incident_uuid = UUID(incident_id_raw)
+    except ValueError:
+        return {
+            "status": "failed",
+            "errors": list(state.get("errors") or [])
+            + [f"finalize_postmortem: Invalid incident_id '{incident_id_raw}'."],
+        }
+
+    review_status = str(state.get("review_status") or "REJECTED").strip().upper()
+    if review_status not in ("APPROVED", "REJECTED"):
+        review_status = "REJECTED"
+
+    approved_id = state.get("approved_hypothesis_id")
+    if isinstance(approved_id, str):
+        approved_id = approved_id.strip() or None
+    if review_status != "APPROVED":
+        approved_id = None
+
+    reviewer_notes = state.get("reviewer_notes")
+    candidates = (
+        state.get("top_ranked_hypotheses")
+        or state.get("ranked_hypotheses")
+        or []
+    )
+
+    chosen: dict = {}
+    if review_status == "APPROVED" and isinstance(candidates, list) and candidates:
+        if approved_id:
+            for item in candidates:
+                if isinstance(item, dict) and str(item.get("hypothesis_id") or "").strip() == approved_id:
+                    chosen = item
+                    break
+        if not chosen and isinstance(candidates[0], dict):
+            chosen = candidates[0]
+            if not approved_id and chosen.get("hypothesis_id"):
+                approved_id = str(chosen.get("hypothesis_id")).strip()
+
+    db = SessionLocal()
+    try:
+        aggregated_report = None
+        try:
+            row = db.execute(
+                text("SELECT report FROM aggregated_rca_reports WHERE incident_id = :iid"),
+                {"iid": incident_id_raw},
+            ).fetchone()
+            if row and isinstance(row[0], dict):
+                aggregated_report = row[0]
+        except Exception:
+            aggregated_report = None
+
+        investigation_summary = (
+            aggregated_report.get("investigation_summary")
+            if isinstance(aggregated_report, dict)
+            else None
+        )
+
+        evidence_gaps = []
+        if review_status == "APPROVED":
+            if isinstance(chosen.get("evidence_gaps"), list):
+                evidence_gaps = list(chosen["evidence_gaps"])
+            elif isinstance(aggregated_report, dict) and approved_id:
+                for ch in aggregated_report.get("consolidated_hypotheses") or []:
+                    if isinstance(ch, dict) and str(ch.get("hypothesis_id") or "").strip() == approved_id:
+                        evidence_gaps = list(ch.get("evidence_gaps") or [])
+                        break
+
+        eval_parts = [
+            str(p).strip()
+            for p in (chosen.get("summary"), chosen.get("reasoning"))
+            if isinstance(p, str) and p.strip()
+        ]
+        evaluation_summary = "\n\n".join(eval_parts) if eval_parts else None
+
+        raw_score = chosen.get("score")
+        confidence_score = float(raw_score) if isinstance(raw_score, (int, float)) else None
+
+        report = upsert_postmortem_report(
+            db,
+            incident_id=incident_uuid,
+            review_status=review_status,
+            approved_hypothesis_id=approved_id,
+            root_cause_title=chosen.get("hypothesis") if review_status == "APPROVED" else None,
+            investigation_summary=investigation_summary,
+            evaluation_summary=evaluation_summary if review_status == "APPROVED" else None,
+            confidence_score=confidence_score if review_status == "APPROVED" else None,
+            verdict=chosen.get("verdict") if review_status == "APPROVED" else None,
+            score_breakdown=chosen.get("score_breakdown") if review_status == "APPROVED" else None,
+            validation_summary=chosen.get("validation_summary") if review_status == "APPROVED" else None,
+            claims_verified=list(chosen.get("claims_verified") or []) if review_status == "APPROVED" else [],
+            claims_contradicted=list(chosen.get("claims_contradicted") or []) if review_status == "APPROVED" else [],
+            supporting_evidence_ids=list(chosen.get("supporting_evidence_ids") or []) if review_status == "APPROVED" else [],
+            contradicting_evidence_ids=list(chosen.get("contradicting_evidence_ids") or []) if review_status == "APPROVED" else [],
+            evidence_gaps=evidence_gaps if review_status == "APPROVED" else [],
+            reviewer_notes=reviewer_notes,
+        )
+    finally:
+        db.close()
+
+    if report is None:
+        return {
+            "status": "failed",
+            "errors": list(state.get("errors") or [])
+            + [f"finalize_postmortem: Incident '{incident_id_raw}' not found."],
+        }
+
+    return {
+        "postmortem_report_id": str(report.report_id),
+        "status": "completed",
+        "completed_at": datetime.now(timezone.utc).isoformat(),
+    }
