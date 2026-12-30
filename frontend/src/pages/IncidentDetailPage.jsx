@@ -206,6 +206,7 @@ export default function IncidentDetailPage() {
         {activeTab === "review" && (
           <ReviewTab
             incidentId={incident.incident_id}
+            incident={incident}
             stateData={stateData}
             loading={stateLoading}
             error={stateError}
