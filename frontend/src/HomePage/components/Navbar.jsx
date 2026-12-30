@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sun, Moon, Menu, X, ChevronDown } from "lucide-react";
 import MegaMenu from "./MegaMenu";
-import { megaMenuData } from "./megaMenuData";
+import { megaMenuData } from "./MegaMenuData";
 
 const Navbar = () => {
     const navigate = useNavigate();

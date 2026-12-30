@@ -53,7 +53,7 @@ function MetricCard({ label, value, description, icon: Icon }) {
 function NewIncidentButton({ children = "New Incident" }) {
   return (
     <Link
-      to="/incidents/new"
+      to="/dashboard/incidents/new"
       className="dashboard-action dashboard-action-primary"
     >
       <Plus size={16} />
@@ -371,7 +371,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <Link to="/incidents" className="dashboard-view-all">
+          <Link to="/dashboard/incidents" className="dashboard-view-all">
             View all incidents
             <ArrowUpRight size={15} />
           </Link>
@@ -427,7 +427,7 @@ export default function DashboardPage() {
                   <tr key={incident.incident_id}>
                     <td>
                       <Link
-                        to={`/incidents/${incident.incident_id}`}
+                        to={`/dashboard/incidents/${incident.incident_id}`}
                         className="dashboard-incident-link"
                       >
                         {incident.title || "Untitled incident"}

@@ -47,7 +47,7 @@ const STATUS_OPTIONS = [
 
 function NewIncidentButton() {
   return (
-    <Link to="/incidents/new" className="incidents-primary-button">
+    <Link to="/dashboard/incidents/new" className="incidents-primary-button">
       <Plus size={16} />
       <span>New Incident</span>
     </Link>
@@ -352,7 +352,7 @@ export default function IncidentsListPage() {
                   <tr
                     key={inc.incident_id}
                     onClick={() =>
-                      navigate(`/incidents/${inc.incident_id}`)
+                      navigate(`/dashboard/incidents/${inc.incident_id}`)
                     }
                   >
                     <td>
@@ -360,7 +360,7 @@ export default function IncidentsListPage() {
                         <IdPill id={inc.incident_id} />
 
                         <Link
-                          to={`/incidents/${inc.incident_id}`}
+                          to={`/dashboard/incidents/${inc.incident_id}`}
                           onClick={(e) => e.stopPropagation()}
                           className="incidents-table-title"
                         >

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 
 // Homepage
 import Home from "./HomePage/Home";
@@ -12,6 +12,11 @@ import IncidentDetailPage from "./pages/IncidentDetailPage";
 import IncidentsListPage from "./pages/IncidentsListPage";
 import NewIncidentPage from "./pages/NewIncidentPage";
 import AIAssistant from "./pages/AIAssistant";
+
+function LegacyIncidentRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/dashboard/incidents/${id}`} replace />;
+}
 
 export default function App() {
 
@@ -43,6 +48,11 @@ export default function App() {
           <Route path="incidents/:id" element={<IncidentDetailPage />} />
           <Route path="assistant" element={<AIAssistant />} />
         </Route>
+
+        {/* Redirect legacy /incidents routes to /dashboard/incidents */}
+        <Route path="/incidents" element={<Navigate to="/dashboard/incidents" replace />} />
+        <Route path="/incidents/new" element={<Navigate to="/dashboard/incidents/new" replace />} />
+        <Route path="/incidents/:id" element={<LegacyIncidentRedirect />} />
 
         {/* Redirect unknown routes */}
         <Route path="*" element={<Navigate to="/" replace />} />
