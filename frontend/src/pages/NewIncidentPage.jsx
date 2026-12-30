@@ -149,7 +149,7 @@ export default function NewIncidentPage() {
         started_at: isoStartedAt,
         ended_at: isoEndedAt,
       });
-      navigate(`/incidents/${created.incident_id}`);
+      navigate(`/dashboard/incidents/${created.incident_id}`);
     } catch (err) {
       setError(err.message || "Failed to create incident");
       setSubmitting(false);
@@ -161,7 +161,7 @@ export default function NewIncidentPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link
-            to="/incidents"
+            to="/dashboard/incidents"
             className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
           >
             <ArrowLeft size={16} />
@@ -319,7 +319,7 @@ export default function NewIncidentPage() {
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
           <Link
-            to="/incidents"
+            to="/dashboard/incidents"
             className="px-3 py-1.5 text-[13px] font-medium text-muted bg-surface border border-border rounded-[5px] hover:bg-neutral-bg hover:text-ink"
           >
             Cancel
