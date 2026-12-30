@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     HF_API_KEY: str = ""
 
+    # RAG Reranker Configuration
+    RERANKER_PROVIDER: str = "hybrid"  # hybrid | cohere | jina | huggingface | none
+    RERANKER_MODEL: str = ""
+    RERANKER_API_KEY: str = ""
+    COHERE_API_KEY: str = ""
+    JINA_API_KEY: str = ""
+    RERANKER_TOP_K_MULTIPLIER: int = 3
+
     model_config = SettingsConfigDict(
         env_file=(".env", "backend/.env"),
         env_file_encoding="utf-8",
