@@ -1,18 +1,22 @@
-"""RAG retrieval service for hypothesis agents.
+"""RAG retrieval service for hypothesis and contradiction agents.
 
-Performs semantic search over `evidence_chunks` using vector similarity
-and metadata pre-filtering (representation_types, services, time_range).
+Performs 2-stage retrieval over `evidence_chunks`:
+1. Metadata pre-filtering + bi-encoder vector similarity recall.
+2. Stage-2 reranking (`rerank_chunks`) for higher precision.
 """
 
 from datetime import datetime
+import os
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models import EvidenceChunk
 from app.services.embedding_service import cosine_similarity, generate_embedding
+from app.services.reranker import rerank_chunks
 
 
 def _parse_dt(val: Any) -> Optional[datetime]:
@@ -31,14 +35,26 @@ def _parse_dt(val: Any) -> Optional[datetime]:
     return None
 
 
+def _candidate_pool_size(effective_top_k: int) -> int:
+    raw = os.getenv("RERANKER_TOP_K_MULTIPLIER")
+    try:
+        multiplier = int(raw) if raw is not None else int(settings.RERANKER_TOP_K_MULTIPLIER)
+    except ValueError:
+        multiplier = 3
+    multiplier = max(1, min(multiplier, 10))
+    return max(effective_top_k * multiplier, 25)
+
+
 def search_chunks(
     db: Session,
     incident_id: UUID,
     query: str,
     filters: Optional[Dict[str, Any]] = None,
     top_k: int = 10,
+    rerank: bool = True,
+    reranker_provider: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Retrieves the top-k most semantically relevant evidence chunks for an incident.
+    """Retrieves and reranks the top-k most relevant evidence chunks for an incident.
 
     Parameters
     ----------
@@ -55,11 +71,15 @@ def search_chunks(
         - "time_range": dict with "from" and/or "to" ISO timestamps
     top_k : int, default=10
         Maximum number of ranked chunks to return (clamped between 1 and 50).
+    rerank : bool, default=True
+        Whether to apply Stage-2 reranking on top-M Stage-1 candidates.
+    reranker_provider : Optional[str], default=None
+        Optional override for `RERANKER_PROVIDER` (`hybrid`, `cohere`, `jina`, `huggingface`, `none`).
 
     Returns
     -------
     list[dict]
-        Ranked list of matching chunk results with similarity score and provenance.
+        Ranked list of matching chunk results with similarity/rerank scores and provenance.
     """
     clean_query = (query or "").strip()
     if not clean_query:
@@ -128,9 +148,10 @@ def search_chunks(
     # Sort descending by score
     scored_candidates.sort(key=lambda x: x[0], reverse=True)
 
-    # 4. Format top_k output records
+    # 4. Select Stage-1 candidate pool and format records
+    pool_limit = _candidate_pool_size(effective_top_k) if rerank else effective_top_k
     results: List[Dict[str, Any]] = []
-    for score, chunk in scored_candidates[:effective_top_k]:
+    for score, chunk in scored_candidates[:pool_limit]:
         time_range = None
         if chunk.time_range_start or chunk.time_range_end:
             time_range = {
@@ -146,6 +167,7 @@ def search_chunks(
                 ),
             }
 
+        rounded_vec = round(float(score), 4)
         results.append(
             {
                 "chunk_id": str(chunk.chunk_id),
@@ -155,11 +177,24 @@ def search_chunks(
                 "evidence_type": chunk.evidence_type,
                 "service": chunk.service,
                 "time_range": time_range,
-                "similarity_score": round(float(score), 4),
+                "vector_score": rounded_vec,
+                "similarity_score": rounded_vec,
                 "source_evidence_ids": chunk.source_evidence_ids or [],
                 "metadata": chunk.metadata_ or {},
             }
         )
 
-    return results
+    # 5. Stage-2 reranking for higher precision
+    if rerank:
+        return rerank_chunks(
+            clean_query,
+            results,
+            top_k=effective_top_k,
+            provider=reranker_provider,
+        )
+
+    for item in results:
+        item["rerank_score"] = item["vector_score"]
+        item["rerank_provider"] = "none"
+    return results[:effective_top_k]
 
