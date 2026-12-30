@@ -1,4 +1,4 @@
-import { megaMenuData } from "./megaMenuData";
+import { megaMenuData } from "./MegaMenuData";
 
 const MegaMenu = ({ activeMenu }) => {
 
