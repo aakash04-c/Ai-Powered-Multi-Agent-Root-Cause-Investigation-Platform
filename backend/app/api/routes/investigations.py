@@ -207,7 +207,7 @@ def trigger_investigation(
     else:
         run_id = str(uuid.uuid4())
 
-    evidences = repositories.list_evidence_for_incident(db, incident_id)
+    evidences = repositories.list_all_evidence_for_incident(db, incident_id)
 
     initial_state = {
         "run_id": run_id,
@@ -457,7 +457,7 @@ def get_investigation_state(
             "aggregated_report": cached_agg_report,
         }
 
-    evidences = repositories.list_evidence_for_incident(db, incident_id)
+    evidences = repositories.list_all_evidence_for_incident(db, incident_id)
     return {
         "incident_id": incident_id_str,
         "thread_id": thread_id,
@@ -521,7 +521,7 @@ def get_orchestration_plan(
         except Exception:
             pass
 
-    evidences = repositories.list_evidence_for_incident(db, incident_id)
+    evidences = repositories.list_all_evidence_for_incident(db, incident_id)
     incident_dict = {
         "incident_id": str(incident.incident_id),
         "title": incident.title,
