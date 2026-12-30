@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     HF_API_KEY: str = ""
 
     model_config = SettingsConfigDict(
-        env_file=(".env.example", "backend/.env"),
+        env_file=(".env", "backend/.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
