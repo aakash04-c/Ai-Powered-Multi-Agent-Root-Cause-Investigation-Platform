@@ -1,15 +1,232 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
 import { listEvidence } from "../api/client";
 import "./ReviewTab.css";
+
+const SCORE_METRICS = [
+  {
+    key: "C",
+    label: "Contradiction Resistance",
+    weight: "30%",
+    describe: (val) =>
+      val >= 0.9
+        ? "No contradicting evidence found"
+        : val >= 0.5
+          ? "Minor conflicting signals noted"
+          : "Strong counter-evidence weakened this hypothesis",
+  },
+  {
+    key: "S",
+    label: "Support Strength",
+    weight: "25%",
+    describe: (val) =>
+      val >= 0.8
+        ? "Strong evidence backing verified claims"
+        : val >= 0.5
+          ? "Moderate supporting evidence"
+          : "Limited direct evidence",
+  },
+  {
+    key: "T",
+    label: "Timeline Validity",
+    weight: "20%",
+    describe: (val) =>
+      val >= 0.95
+        ? "Cause occurred before incident started"
+        : val >= 0.5
+          ? "Partial or unverified event timestamps"
+          : "Timing conflict (cause after incident start)",
+  },
+  {
+    key: "R",
+    label: "Reference Integrity",
+    weight: "15%",
+    describe: (val) =>
+      val >= 0.95
+        ? "All cited evidence IDs verified in DB"
+        : val >= 0.4
+          ? "Some unindexed IDs were filtered out"
+          : "No verified evidence IDs",
+  },
+  {
+    key: "D",
+    label: "Evidence Diversity",
+    weight: "10%",
+    describe: (val) =>
+      val >= 0.95
+        ? "Backed by 3+ independent evidence items"
+        : val >= 0.6
+          ? "Backed by 2 evidence items"
+          : "Single evidence source",
+  },
+];
+
+function ScoreBreakdownPanel({ breakdown }) {
+  if (!breakdown || typeof breakdown !== "object") return null;
+
+  return (
+    <div className="bg-bg border border-border rounded-[6px] p-3 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-medium text-ink">
+          Confidence Score Breakdown
+        </span>
+        <span className="text-[11px] text-muted">
+          Weighted across 5 verification checks
+        </span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        {SCORE_METRICS.map((m) => {
+          const raw = breakdown[m.key];
+          if (typeof raw !== "number" || Number.isNaN(raw)) return null;
+          const clamped = Math.max(0, Math.min(1, raw));
+          const pct = Math.round(clamped * 100);
+          const barColor =
+            pct >= 80
+              ? "bg-success"
+              : pct >= 50
+                ? "bg-warning"
+                : "bg-danger";
+
+          return (
+            <div
+              key={m.key}
+              className="bg-surface border border-border rounded-[5px] p-2.5 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <span className="font-medium text-ink">
+                  {m.label}{" "}
+                  <span className="font-mono text-[11px] text-muted">
+                    ({m.weight})
+                  </span>
+                </span>
+                <span className="font-mono font-semibold text-ink">
+                  {pct}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full bg-surface-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${barColor}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="text-[11px] text-muted">{m.describe(clamped)}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function EventTimelinePanel({ supporting, contradicting, incident }) {
+  const events = [];
+
+  if (incident?.started_at) {
+    events.push({
+      id: "incident-start",
+      time: incident.started_at,
+      kind: "incident",
+      label: "Incident Started",
+      detail: incident.affected_service
+        ? `Service: ${incident.affected_service}`
+        : incident.title,
+    });
+  }
+
+  if (incident?.ended_at) {
+    events.push({
+      id: "incident-end",
+      time: incident.ended_at,
+      kind: "incident",
+      label: "Incident Ended",
+      detail: "Resolution window closed",
+    });
+  }
+
+  const pushEvidence = (list, kind) => {
+    if (!Array.isArray(list)) return;
+    for (const ev of list) {
+      if (!ev || typeof ev !== "object" || !ev.event_time) continue;
+      events.push({
+        id: ev.evidence_id || ev.chunk_id || `${kind}-${events.length}`,
+        time: ev.event_time,
+        kind,
+        label: [ev.source_name, ev.evidence_type].filter(Boolean).join(" · ") || "Evidence",
+        detail: ev.content || "",
+      });
+    }
+  };
+
+  pushEvidence(supporting, "supporting");
+  pushEvidence(contradicting, "contradicting");
+
+  if (events.length === 0) return null;
+
+  events.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+
+  return (
+    <div className="bg-bg border border-border rounded-[6px] p-3 space-y-2">
+      <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+        <Clock size={13} className="text-accent" />
+        <span>Chronological Event Timeline ({events.length})</span>
+      </div>
+      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+        {events.map((ev, idx) => {
+          const dotClass =
+            ev.kind === "incident"
+              ? "bg-warning border-warning-border"
+              : ev.kind === "contradicting"
+                ? "bg-danger border-danger-border"
+                : "bg-success border-success-border";
+          const tagClass =
+            ev.kind === "incident"
+              ? "bg-warning-bg text-warning border-warning-border"
+              : ev.kind === "contradicting"
+                ? "bg-danger-bg text-danger border-danger-border"
+                : "bg-success-bg text-success border-success-border";
+
+          return (
+            <div
+              key={`${ev.id}-${idx}`}
+              className="flex items-start gap-2.5 bg-surface border border-border rounded-[5px] px-2.5 py-2"
+            >
+              <span
+                className={`mt-1.5 h-2 w-2 rounded-full shrink-0 border ${dotClass}`}
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${tagClass}`}
+                  >
+                    {ev.label}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted">
+                    {String(ev.time).replace("T", " ").slice(0, 19)} UTC
+                  </span>
+                </div>
+                {ev.detail && (
+                  <p className="text-[12px] text-text leading-snug break-words line-clamp-2">
+                    {ev.detail}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function getVerdictStyle(verdict) {
   const upper = String(verdict || "").toUpperCase();
@@ -123,6 +340,7 @@ function formatEvidenceFallback(payload) {
 
 export default function ReviewTab({
   incidentId,
+  incident,
   stateData,
   loading,
   error,
@@ -172,7 +390,8 @@ export default function ReviewTab({
     };
   }, [incidentId]);
 
-  const { hypotheses, sourceLabel, investigationSummary } = useMemo(() => {
+  const { hypotheses, sourceLabel, investigationSummary, causalRelationships } =
+    useMemo(() => {
     const snap = stateData?.state_snapshot || {};
     const report = stateData?.aggregated_report || snap.aggregated_report;
     const consolidated = Array.isArray(report?.consolidated_hypotheses)
@@ -301,6 +520,9 @@ export default function ReviewTab({
         }),
         sourceLabel: "Contradiction Challenger Ranked Output",
         investigationSummary: report?.investigation_summary || null,
+        causalRelationships: Array.isArray(report?.causal_relationships)
+          ? report.causal_relationships
+          : [],
       };
     }
 
@@ -321,6 +543,9 @@ export default function ReviewTab({
         })),
         sourceLabel: "Aggregated Hypotheses (Contradiction Agent pending)",
         investigationSummary: report?.investigation_summary || null,
+        causalRelationships: Array.isArray(report?.causal_relationships)
+          ? report.causal_relationships
+          : [],
       };
     }
 
@@ -346,6 +571,7 @@ export default function ReviewTab({
       })),
       sourceLabel: "Hypothesis Agent Findings",
       investigationSummary: null,
+      causalRelationships: [],
     };
   }, [stateData, apiEvidenceById]);
 
@@ -426,13 +652,76 @@ export default function ReviewTab({
       )}
 
       {investigationSummary && (
-        <div className="bg-surface border border-border rounded-[8px] p-4 space-y-1">
+        <div className="bg-surface border border-border rounded-[8px] p-4 space-y-2.5">
           <div className="text-[12px] font-medium text-muted">
             Consolidated Investigation Summary
           </div>
           <p className="text-[13px] text-text leading-relaxed">
             {investigationSummary}
           </p>
+          {causalRelationships.length > 0 && (
+            <div className="pt-2 border-t border-border space-y-1.5">
+              <div className="text-[11px] font-medium text-muted">
+                Causal Chain (Cause → Event → Impact)
+              </div>
+              <div className="space-y-1.5">
+                {causalRelationships.slice(0, 3).map((rel, rIdx) => (
+                  <div
+                    key={rIdx}
+                    className="flex flex-wrap items-center gap-1.5 text-[12px] bg-bg border border-border rounded-[5px] px-2.5 py-1.5"
+                  >
+                    <span className="font-medium text-ink">{rel.cause}</span>
+                    <ArrowRight size={13} className="text-accent shrink-0" />
+                    <span className="text-text">{rel.event}</span>
+                    <ArrowRight size={13} className="text-accent shrink-0" />
+                    <span className="text-muted">{rel.impact}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {hypotheses.length > 1 && (
+        <div className="bg-surface border border-border rounded-[8px] p-3 space-y-2">
+          <div className="text-[12px] font-medium text-muted">
+            Ranked Candidates Comparison ({hypotheses.length})
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            {hypotheses.map((h, idx) => {
+              const scoreText = formatConfidence(h.confidence);
+              const isSelected = expandedIndex === idx;
+              return (
+                <button
+                  key={`${h.id}-cmp-${idx}`}
+                  type="button"
+                  onClick={() => setExpandedIndex(idx)}
+                  className={`text-left p-2.5 rounded-[6px] border cursor-pointer transition-colors ${
+                    isSelected
+                      ? "bg-bg border-accent"
+                      : "bg-bg border-border hover:border-accent/60"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-mono text-[11px] font-semibold text-ink">
+                      #{h.rank} · {scoreText || "N/A"}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[4px] border text-[10px] font-medium ${getVerdictStyle(
+                        h.verdict
+                      )}`}
+                    >
+                      {h.verdict}
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-text line-clamp-2 leading-snug">
+                    {h.hypothesis}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -535,21 +824,13 @@ export default function ReviewTab({
                     </p>
                   </div>
 
-                  {item.scoreBreakdown && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-medium text-muted mr-1">
-                        Score Breakdown:
-                      </span>
-                      {Object.entries(item.scoreBreakdown).map(([k, v]) => (
-                        <span
-                          key={k}
-                          className="px-2 py-0.5 rounded-[4px] bg-bg border border-border font-mono text-[11px] text-ink"
-                        >
-                          {k}: {typeof v === "number" ? v.toFixed(2) : v}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <ScoreBreakdownPanel breakdown={item.scoreBreakdown} />
+
+                  <EventTimelinePanel
+                    supporting={item.supporting}
+                    contradicting={item.contradicting}
+                    incident={incident}
+                  />
 
                   {((item.claimsVerified && item.claimsVerified.length > 0) ||
                     (item.claimsContradicted &&

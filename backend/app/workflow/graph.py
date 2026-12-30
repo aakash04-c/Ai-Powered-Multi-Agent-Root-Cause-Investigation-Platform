@@ -3,7 +3,9 @@ from app.workflow.findings_aggregator import findings_aggregator
 from app.workflow.nodes import (
     contradiction_agent,
     dispatch_tasks,
+    finalize_postmortem,
     generate_context_summary,
+    human_review,
     hypothesis_agent_execution,
     mark_ready,
     merge_findings,
@@ -39,6 +41,8 @@ def build_investigation_graph(checkpointer=None):
     graph.add_node("merge_findings", merge_findings)
     graph.add_node("findings_aggregator", findings_aggregator)
     graph.add_node("contradiction_agent", contradiction_agent)
+    graph.add_node("human_review", human_review)
+    graph.add_node("finalize_postmortem", finalize_postmortem)
 
     graph.set_entry_point("receive_incident")
 
@@ -108,6 +112,21 @@ def build_investigation_graph(checkpointer=None):
         },
     )
 
-    graph.add_edge("contradiction_agent", END)
+    graph.add_conditional_edges(
+        "contradiction_agent",
+        lambda state: (
+            "human_review"
+            if state.get("contradiction_status") == "COMPLETED"
+            and (state.get("top_ranked_hypotheses") or state.get("ranked_hypotheses"))
+            else END
+        ),
+        {
+            "human_review": "human_review",
+            END: END,
+        },
+    )
+
+    graph.add_edge("human_review", "finalize_postmortem")
+    graph.add_edge("finalize_postmortem", END)
 
     return graph.compile(checkpointer=checkpointer)

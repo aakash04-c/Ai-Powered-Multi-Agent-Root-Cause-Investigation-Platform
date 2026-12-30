@@ -8,6 +8,7 @@ from app.db.repositories import (
     create_incident,
     get_evidence,
     get_incident,
+    list_all_evidence_for_incident,
     list_evidence_for_incident,
     list_incidents,
     update_incident,
@@ -138,3 +139,27 @@ def test_list_evidence_for_incident(db):
     results = list_evidence_for_incident(db, incident.incident_id)
 
     assert any(item.evidence_id == evidence.evidence_id for item in results)
+
+
+def test_list_all_evidence_is_not_capped_at_100(db):
+    incident = create_incident(
+        db,
+        IncidentCreate(
+            title="pytest repository test - more than 100 evidence items",
+            original_text="Test that no evidence is silently dropped",
+        ),
+    )
+    for i in range(105):
+        create_evidence(
+            db,
+            EvidenceCreate(
+                incident_id=incident.incident_id,
+                evidence_type="application_log",
+                source_type="UPLOAD",
+                payload={"message": f"line {i}"},
+            ),
+        )
+
+    assert len(list_all_evidence_for_incident(db, incident.incident_id)) == 105
+    # the paged function keeps its limit on purpose (used by the API endpoint)
+    assert len(list_evidence_for_incident(db, incident.incident_id)) == 100

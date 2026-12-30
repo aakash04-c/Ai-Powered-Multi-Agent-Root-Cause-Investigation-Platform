@@ -84,7 +84,7 @@ export default function IncidentDetailPage() {
   if (loading) {
     return (
       <div className="incident-detail-page">
-        <Link to="/incidents" className="incident-back-link">
+        <Link to="/dashboard/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>Back to incidents</span>
         </Link>
@@ -96,7 +96,7 @@ export default function IncidentDetailPage() {
   if (error || !incident) {
     return (
       <div className="incident-detail-page">
-        <Link to="/incidents" className="incident-back-link">
+        <Link to="/dashboard/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>Back to incidents</span>
         </Link>
@@ -115,7 +115,7 @@ export default function IncidentDetailPage() {
   return (
     <div className="incident-detail-page">
       <div className="incident-detail-heading">
-        <Link to="/incidents" className="incident-back-link">
+        <Link to="/dashboard/incidents" className="incident-back-link">
           <ArrowLeft size={16} />
           <span>All Incidents</span>
         </Link>
@@ -206,6 +206,7 @@ export default function IncidentDetailPage() {
         {activeTab === "review" && (
           <ReviewTab
             incidentId={incident.incident_id}
+            incident={incident}
             stateData={stateData}
             loading={stateLoading}
             error={stateError}

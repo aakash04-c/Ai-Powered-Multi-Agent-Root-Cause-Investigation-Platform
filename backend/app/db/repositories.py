@@ -377,6 +377,23 @@ def list_evidence_for_incident(
     return list(db.execute(statement).scalars().all())
 
 
+def list_all_evidence_for_incident(
+    db: Session,
+    incident_id: UUID,
+) -> List[EvidenceItem]:
+    """Every evidence item of an incident, with no 100-item cap.
+
+    Use this when the pipeline must see all evidence (chunk building, context summary,
+    investigation state). The paged API endpoint keeps using list_evidence_for_incident.
+    """
+    statement = (
+        select(EvidenceItem)
+        .where(EvidenceItem.incident_id == incident_id)
+        .order_by(EvidenceItem.event_time.asc().nulls_last())
+    )
+    return list(db.execute(statement).scalars().all())
+
+
 def list_chunks_for_incident(
     db: Session,
     incident_id: UUID,

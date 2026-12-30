@@ -1,0 +1,226 @@
+/* =========================================
+   WORKING BUTTON PAGE - THEME VARIABLES
+========================================= */
+
+.working-page {
+  --working-bg: #f8f9fc;
+  --working-surface: #ffffff;
+  --working-soft: #f8f9fc;
+  --working-text: #17172e;
+  --working-muted: #64748b;
+  --working-border: #e2e8f0;
+
+  background: var(--working-bg);
+  color: var(--working-text);
+
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.working-light {
+  color-scheme: light;
+}
+
+.working-dark {
+  --working-bg: #101827;
+  --working-surface: #1b2738;
+  --working-soft: #243247;
+  --working-text: #f8fafc;
+  --working-muted: #a8b5c7;
+  --working-border: #344256;
+
+  color-scheme: dark;
+}
+
+/* =========================================
+   GENERAL THEME STYLING
+========================================= */
+
+.working-page .working-muted {
+  color: var(--working-muted);
+}
+
+.working-page section.bg-white {
+  background-color: var(--working-surface) !important;
+}
+
+.working-page .bg-white:not(.architecture-node-result) {
+  background-color: var(--working-surface);
+}
+
+.working-page .border-gray-200,
+.working-page .border-gray-100,
+.working-page .border-gray-300 {
+  border-color: var(--working-border);
+}
+
+.working-page .text-gray-500,
+.working-page .text-gray-600 {
+  color: var(--working-muted);
+}
+
+.working-page .text-gray-400 {
+  color: color-mix(
+    in srgb,
+    var(--working-muted) 82%,
+    transparent
+  );
+}
+
+/* =========================================
+   DARK MODE
+========================================= */
+
+.working-dark .text-\[\#17172E\] {
+  color: var(--working-text) !important;
+}
+
+.working-dark .bg-\[\#F8F9FC\] {
+  background-color: var(--working-soft) !important;
+}
+
+.working-dark .bg-\[\#F0F8F7\],
+.working-dark .bg-\[\#EAF5F4\],
+.working-dark .bg-\[\#E4F3F2\] {
+  background-color: #193b3b !important;
+}
+
+.working-dark .border-\[\#D7ECEA\] {
+  border-color: #285657 !important;
+}
+
+.working-dark .bg-white {
+  background-color: var(--working-surface) !important;
+}
+
+.working-dark .text-gray-500,
+.working-dark .text-gray-600 {
+  color: var(--working-muted) !important;
+}
+
+.working-dark .border-gray-200,
+.working-dark .border-gray-100,
+.working-dark .border-gray-300 {
+  border-color: var(--working-border) !important;
+}
+
+.working-dark .bg-purple-200\/30 {
+  background-color: rgb(126 87 194 / 12%);
+}
+
+.working-dark .border-purple-200 {
+  border-color: #51436f;
+}
+
+.working-dark .text-purple-700 {
+  color: #c4b5fd;
+}
+
+.working-dark .bg-emerald-50 {
+  background-color: #12372f;
+}
+
+.working-dark .text-emerald-600 {
+  color: #6ee7b7;
+}
+
+.working-dark .bg-amber-50 {
+  background-color: #49351b;
+}
+
+.working-dark .text-amber-700 {
+  color: #fcd34d;
+}
+
+.working-dark .border-t {
+  border-color: var(--working-border);
+}
+
+/* =========================================
+   ARCHITECTURE SECTION
+========================================= */
+
+.architecture-flow {
+  width: 100%;
+}
+
+.architecture-node {
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 16px;
+
+  background: rgb(255 255 255 / 7%);
+  color: #f8fafc;
+
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.architecture-node-primary,
+.architecture-node-validator,
+.architecture-node-result {
+  max-width: 100%;
+}
+
+.architecture-node:hover {
+  background: rgb(255 255 255 / 11%);
+  border-color: rgb(103 213 205 / 55%);
+}
+
+.architecture-agent {
+  text-align: center;
+}
+
+.architecture-agent-icon {
+  color: #67d5cd;
+  background: rgb(103 213 205 / 14%);
+}
+
+.architecture-accent {
+  color: #67d5cd;
+}
+
+.architecture-muted {
+  color: #aeb9c9;
+}
+
+.architecture-connector {
+  width: 1px;
+  background: rgb(103 213 205 / 55%);
+}
+
+.architecture-branch {
+  width: calc(66.666% + 1.25rem);
+  height: 1px;
+
+  background: rgb(103 213 205 / 55%);
+}
+
+.architecture-node-result {
+  background: #ffffff;
+  color: #17172e;
+  border-color: #ffffff;
+}
+
+.architecture-node-result:hover {
+  background: #f1f5f9;
+}
+
+/* =========================================
+   RESPONSIVE ARCHITECTURE
+========================================= */
+
+@media (max-width: 639px) {
+  .architecture-branch {
+    display: none;
+  }
+
+  .architecture-node-primary,
+  .architecture-node-validator,
+  .architecture-node-result {
+    width: min(100%, 360px);
+    text-align: left;
+  }
+}

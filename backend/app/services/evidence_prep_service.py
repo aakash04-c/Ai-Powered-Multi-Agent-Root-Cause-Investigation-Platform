@@ -98,7 +98,7 @@ def prepare_evidence_for_incident(
     3. Generates embeddings.
     4. Persists chunks to `evidence_chunks`.
     """
-    evidence_items = repositories.list_evidence_for_incident(db, incident_id)
+    evidence_items = repositories.list_all_evidence_for_incident(db, incident_id)
     if not evidence_items:
         return {
             "incident_id": str(incident_id),

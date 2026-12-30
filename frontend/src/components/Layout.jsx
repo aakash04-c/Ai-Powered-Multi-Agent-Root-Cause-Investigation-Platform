@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ChevronRight,
+  BrainCircuit,
 } from "lucide-react";
 
 import { checkHealth } from "../api/client";
@@ -55,9 +56,8 @@ function BackendStatusIndicator() {
       className="layout-status-card"
     >
       <span
-        className={`layout-status-dot ${
-          connected ? "connected" : loading ? "loading" : "disconnected"
-        }`}
+        className={`layout-status-dot ${connected ? "connected" : loading ? "loading" : "disconnected"
+          }`}
       />
 
       <span className="layout-status-content">
@@ -85,21 +85,25 @@ export default function Layout() {
   const navItems = [
     {
       label: "Dashboard",
-      path: "/",
+      path: "/dashboard",
       icon: LayoutDashboard,
       end: true,
     },
     {
       label: "Incidents",
-      path: "/incidents",
+      path: "/dashboard/incidents",
       icon: AlertTriangle,
+    },
+    {
+      label: "AI Assistant",
+      path: "/dashboard/assistant",
+      icon: BrainCircuit,
     },
   ];
 
   return (
     <div className="rootwave-layout">
       <aside className="rootwave-sidebar">
-        {/* Brand */}
         <div className="rootwave-brand">
           <div className="rootwave-brand-text">
             <h1>
@@ -109,7 +113,6 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Navigation */}
         <div className="rootwave-navigation">
           <p className="rootwave-section-label">WORKSPACE</p>
 
@@ -135,7 +138,6 @@ export default function Layout() {
           </nav>
         </div>
 
-        {/* System status */}
         <div className="rootwave-sidebar-bottom">
           <div className="rootwave-system-heading">
             <Activity size={15} />
@@ -154,7 +156,6 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Main content */}
       <div className="rootwave-main">
         <header className="rootwave-topbar">
           <p>
