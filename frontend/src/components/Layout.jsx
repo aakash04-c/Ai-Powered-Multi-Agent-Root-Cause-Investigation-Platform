@@ -56,9 +56,8 @@ function BackendStatusIndicator() {
       className="layout-status-card"
     >
       <span
-        className={`layout-status-dot ${
-          connected ? "connected" : loading ? "loading" : "disconnected"
-        }`}
+        className={`layout-status-dot ${connected ? "connected" : loading ? "loading" : "disconnected"
+          }`}
       />
 
       <span className="layout-status-content">
@@ -86,18 +85,18 @@ export default function Layout() {
   const navItems = [
     {
       label: "Dashboard",
-      path: "/",
+      path: "/dashboard",
       icon: LayoutDashboard,
       end: true,
     },
     {
       label: "Incidents",
-      path: "/incidents",
+      path: "/dashboard/incidents",
       icon: AlertTriangle,
     },
     {
       label: "AI Assistant",
-      path: "/assistant",
+      path: "/dashboard/assistant",
       icon: BrainCircuit,
     },
   ];

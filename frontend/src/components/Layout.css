@@ -1,4 +1,3 @@
-
 .rootwave-layout {
   --rw-teal: #36969a;
   --rw-deep: #287f83;
@@ -6,12 +5,109 @@
   --rw-ink: #263f40;
   --rw-muted: #829491;
   --rw-border: rgba(54, 150, 154, 0.16);
-  --rw-bg: #f7f8f3;
+  --rw-bg: #F8FAFA;
 
   display: flex;
   min-height: 100vh;
   color: var(--rw-ink);
   background: var(--rw-bg);
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* DARK THEME */
+
+.dark .rootwave-layout {
+  --rw-ink: #E5E7EB;
+  --rw-muted: #9CA3AF;
+  --rw-border: rgba(148, 163, 184, 0.16);
+  --rw-bg: #111827;
+
+  color: var(--rw-ink);
+  background: var(--rw-bg);
+}
+
+.dark .rootwave-sidebar {
+  background: #151F2E;
+  border-right-color: var(--rw-border);
+  box-shadow: 5px 0 18px rgba(0, 0, 0, 0.12);
+}
+
+.dark .rootwave-brand {
+  border-color: var(--rw-border);
+}
+
+.dark .rootwave-brand-text h1 {
+  color: #F3F4F6;
+}
+
+.dark .rootwave-brand-text p,
+.dark .rootwave-section-label,
+.dark .rootwave-system-heading {
+  color: #94A3B8;
+}
+
+.dark .rootwave-nav-item {
+  color: #A1AFBD;
+}
+
+.dark .rootwave-nav-item:hover {
+  color: #65C7C1;
+  background: rgba(54, 150, 154, 0.12);
+}
+
+.dark .rootwave-nav-item.active {
+  color: #65C7C1;
+  background: rgba(54, 150, 154, 0.16);
+  border-color: rgba(54, 150, 154, 0.25);
+  box-shadow: none;
+}
+
+.dark .rootwave-sidebar-bottom {
+  border-color: var(--rw-border);
+}
+
+.dark .rootwave-status-card {
+  background: #1E293B;
+}
+
+.dark .layout-status-card {
+  background: #1E293B;
+  border-color: rgba(54, 150, 154, 0.22);
+  box-shadow: none;
+}
+
+.dark .layout-status-title {
+  color: #D1E5E2;
+}
+
+.dark .layout-status-subtitle {
+  color: #94A3B8;
+}
+
+.dark .rootwave-sidebar-footer {
+  color: #8493A3;
+}
+
+.dark .rootwave-footer-brand {
+  color: #A7B8B7;
+}
+
+.dark .rootwave-topbar {
+  background: rgba(21, 31, 46, 0.94);
+  border-bottom-color: var(--rw-border);
+}
+
+.dark .rootwave-topbar > p {
+  color: #A1AFBD;
+}
+
+.dark .rootwave-topbar-status {
+  color: #A1AFBD;
+}
+
+.dark .rootwave-main,
+.dark .rootwave-main-content {
+  background: #111827;
 }
 
 /* Sidebar */
@@ -25,7 +121,7 @@
   width: 258px;
   height: 100vh;
   padding: 0 16px;
-  background: rgba(255, 254, 250, 0.94);
+  background: rgba(255, 255, 255, 0.94);
   border-right: 1px solid var(--rw-border);
   box-shadow:
     5px 0 18px rgba(35, 111, 115, 0.035),
@@ -299,7 +395,7 @@
   height: 65px;
   padding: 0 28px;
   border-bottom: 1px solid var(--rw-border);
-  background: rgba(255, 254, 250, 0.86);
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(16px);
 }
 
@@ -330,6 +426,8 @@
   background: #39aa78;
   box-shadow: 0 0 0 4px rgba(57, 170, 120, 0.11);
 }
+
+/* Main content - original spacing preserved */
 
 .rootwave-main-content {
   width: 100%;
