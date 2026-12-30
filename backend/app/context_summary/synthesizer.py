@@ -48,6 +48,7 @@ _ERROR_WORDS = re.compile(
     r"refused|panic|crash\w*|backoff|oomkilled|out of memory|unavailable|denied)\b|\b50[0-4]\b",
     re.IGNORECASE,
 )
+_MAX_FLAGGED_KINDS = 10  # error/warning kinds always kept per source, even in the smallest tier
 _NUMBERS = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}\b|\d+", re.IGNORECASE)
 
 
@@ -99,6 +100,8 @@ def _select_records(records: List[Any], slots: int, max_str_chars: int) -> Dict[
             first_flagged[key] = i
 
     reserve = 4 if slots >= 12 else (2 if slots >= 4 else 0)
+    # When the prompt budget forces small tiers, every distinct error/warning kind must still fit.
+    slots = max(slots, reserve + min(len(first_flagged), _MAX_FLAGGED_KINDS))
     chosen = set(range(reserve - reserve // 2)) | set(range(total - reserve // 2, total))
     shown_keys = {keys[i] for i in chosen}
     for wanted in (0, 1):

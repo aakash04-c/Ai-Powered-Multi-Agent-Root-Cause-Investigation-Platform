@@ -101,6 +101,25 @@ def test_numbers_do_not_make_messages_look_different():
     )
 
 
+def test_every_error_kind_survives_the_smallest_tier():
+    records = [_info(i) for i in range(100)]
+    for n, k in enumerate((10, 30, 60, 90)):
+        records[k] = {"level": "ERROR", "message": f"failure kind {chr(97 + n)}", "seq": k}
+    selected = syn._select_records(records, 4, 120)
+    texts = _texts(selected)
+    assert all(f"failure kind {c}" in texts for c in "abcd")
+
+
+def test_big_quiet_source_cannot_squeeze_out_error_kinds():
+    metrics = [{f"col{c}": "x" * 60 + str(i) for c in range(30)} for i in range(100)]
+    logs = [_info(i) for i in range(100)]
+    for n, k in enumerate((10, 30, 60, 90)):
+        logs[k] = {"level": "ERROR", "message": f"failure kind {chr(97 + n)}", "seq": k}
+    raw = {"metrics.csv": metrics, "logs.jsonl": logs, "slack.json": [_info(i) for i in range(40)]}
+    text = str(syn._compact_raw_for_prompt(raw))
+    assert all(f"failure kind {c}" in text for c in "abcd")
+
+
 def test_coverage_numbers_and_warning_text():
     raw = {"app.log": [_info(i) for i in range(100)]}  # 100 different messages, nothing flagged
     selected = syn._compact_raw_for_prompt(raw)["app.log"]
