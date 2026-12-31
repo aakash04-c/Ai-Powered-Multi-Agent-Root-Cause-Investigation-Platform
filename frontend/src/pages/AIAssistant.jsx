@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Sparkles,
   Activity,
@@ -54,49 +54,111 @@ const terminalStatuses = [
   "error",
   "cancelled",
   "succeeded",
+  "blocked",
 ];
 
-function getStatus(data) {
+const FAILED_STAGE_VALUES = ["FAILED", "ERROR", "CANCELLED", "BLOCKED"];
+
+function classifyInvestigationOutcome(data) {
   if (!data || typeof data !== "object") {
-    return "Processing";
+    return "NO_RUN";
   }
 
-  const stageStatuses = [
-    data.orchestration_status,
-    data.aggregation_status,
-    data.contradiction_status,
-  ];
+  const snap = data.state_snapshot || {};
+  const orch = String(
+    data.orchestration_status || snap.orchestration_status || ""
+  ).toUpperCase();
+  const agg = String(
+    data.aggregation_status || snap.aggregation_status || ""
+  ).toUpperCase();
+  const contra = String(
+    data.contradiction_status || snap.contradiction_status || ""
+  ).toUpperCase();
+  const rawStatus = String(
+    data.workflow_status || data.status || data.state || data.workflow?.status || ""
+  ).toUpperCase();
 
-  const hasFailedStage = stageStatuses.some(
-    (value) =>
-      typeof value === "string" &&
-      ["FAILED", "ERROR", "CANCELLED"].includes(value.toUpperCase())
-  );
+  const hasNonEmptyErrors =
+    (Array.isArray(data.errors) && data.errors.length > 0) ||
+    (Array.isArray(snap.errors) && snap.errors.length > 0);
 
-  if (hasFailedStage) {
-    return "FAILED";
+  const isPartialContradictionFail =
+    contra === "FAILED" &&
+    agg === "COMPLETED" &&
+    !data.run_error &&
+    !data.orchestration_error &&
+    !data.aggregation_error &&
+    !FAILED_STAGE_VALUES.includes(orch) &&
+    !FAILED_STAGE_VALUES.includes(rawStatus);
+
+  if (isPartialContradictionFail) {
+    return "PARTIAL";
   }
 
-  if (
-    data.run_error ||
-    data.orchestration_error ||
-    data.aggregation_error ||
-    data.contradiction_error
-  ) {
+  const hasFailure =
+    Boolean(data.run_error) ||
+    Boolean(data.orchestration_error) ||
+    Boolean(data.aggregation_error) ||
+    Boolean(data.contradiction_error) ||
+    hasNonEmptyErrors ||
+    [orch, agg, contra].some((s) => FAILED_STAGE_VALUES.includes(s)) ||
+    FAILED_STAGE_VALUES.includes(rawStatus);
+
+  if (hasFailure) {
     return "FAILED";
   }
 
   if (data.is_running === true) {
-    return "INVESTIGATING";
+    return "RUNNING";
   }
 
-  const value =
-    data.workflow_status ||
-    data.status ||
-    data.state ||
-    data.workflow?.status;
+  const reviewStatus = String(
+    data.review_status || snap.review_status || ""
+  ).toUpperCase();
 
-  return typeof value === "string" ? value : "Processing";
+  if (reviewStatus === "PENDING_REVIEW") {
+    return "AWAITING_REVIEW";
+  }
+
+  const hasCompletedPostmortem =
+    Boolean(data.postmortem_report_id || snap.postmortem_report_id) ||
+    reviewStatus === "APPROVED" ||
+    reviewStatus === "REJECTED";
+
+  if (
+    hasCompletedPostmortem ||
+    ["COMPLETED", "COMPLETE", "SUCCEEDED"].includes(rawStatus) ||
+    (agg === "COMPLETED" && contra === "COMPLETED")
+  ) {
+    return "COMPLETED";
+  }
+
+  if (
+    rawStatus === "READY" ||
+    rawStatus === "PARTIALLY_READY" ||
+    agg === "COMPLETED"
+  ) {
+    return contra === "COMPLETED" ? "AWAITING_REVIEW" : "PARTIAL";
+  }
+
+  return "NO_RUN";
+}
+
+function getStatus(data) {
+  const outcome = classifyInvestigationOutcome(data);
+  if (outcome === "RUNNING") return "INVESTIGATING";
+  if (outcome === "FAILED") return "FAILED";
+  if (outcome === "PARTIAL") return "PARTIALLY COMPLETED";
+  if (outcome === "AWAITING_REVIEW") return "AWAITING REVIEW";
+  if (outcome === "COMPLETED") return "COMPLETED";
+
+  const value =
+    data?.workflow_status ||
+    data?.status ||
+    data?.state ||
+    data?.workflow?.status;
+
+  return typeof value === "string" ? value : "No run";
 }
 
 function isTerminal(data) {
@@ -104,31 +166,17 @@ function isTerminal(data) {
     return false;
   }
 
-  const status = getStatus(data).toLowerCase();
-
-  if (terminalStatuses.some((item) => status.includes(item))) {
+  // Stop polling whenever the backend explicitly reports the run is not active,
+  // including paused-for-review, partial, failed, or no-run states.
+  if (data.is_running === false) {
     return true;
   }
 
-  if (data.is_running === false) {
-    const stages = [
-      data.orchestration_status,
-      data.aggregation_status,
-      data.contradiction_status,
-    ];
+  const rawStatus = String(
+    data.workflow_status || data.status || data.state || data.workflow?.status || ""
+  ).toLowerCase();
 
-    const hasFailedStage = stages.some(
-      (value) =>
-        typeof value === "string" &&
-        ["FAILED", "ERROR", "CANCELLED"].includes(value.toUpperCase())
-    );
-
-    if (hasFailedStage || data.run_error) {
-      return true;
-    }
-  }
-
-  return false;
+  return terminalStatuses.some((item) => rawStatus.includes(item));
 }
 
 function getBackendError(data) {
@@ -136,12 +184,21 @@ function getBackendError(data) {
     return "";
   }
 
+  const listError =
+    Array.isArray(data.errors) && data.errors.length > 0
+      ? data.errors.join("; ")
+      : Array.isArray(data.state_snapshot?.errors) &&
+          data.state_snapshot.errors.length > 0
+        ? data.state_snapshot.errors.join("; ")
+        : "";
+
   return (
     data.run_error ||
     data.orchestration_error ||
     data.aggregation_error ||
     data.contradiction_error ||
     data.error ||
+    listError ||
     ""
   );
 }
@@ -161,6 +218,8 @@ export default function AIAssistant() {
   const [incidentId, setIncidentId] = useState(null);
   const [investigationState, setInvestigationState] = useState(null);
   const [uploadSummary, setUploadSummary] = useState(null);
+  const submitSeqRef = useRef(0);
+  const pollingRunIdRef = useRef(null);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -234,6 +293,8 @@ export default function AIAssistant() {
       return;
     }
 
+    const currentSubmit = ++submitSeqRef.current;
+    pollingRunIdRef.current = null;
     setLoading(true);
     setError("");
     setNotice("");
@@ -252,6 +313,8 @@ export default function AIAssistant() {
         ended_at: formatDate(form.ended_at),
       });
 
+      if (currentSubmit !== submitSeqRef.current) return;
+
       const newIncidentId = created.incident_id;
 
       if (!newIncidentId) {
@@ -259,8 +322,6 @@ export default function AIAssistant() {
           "Incident was created but no incident ID was returned."
         );
       }
-
-      setIncidentId(newIncidentId);
 
       // 2. Upload evidence if files were selected.
       if (files.length > 0) {
@@ -270,6 +331,7 @@ export default function AIAssistant() {
           { deduplicate: true }
         );
 
+        if (currentSubmit !== submitSeqRef.current) return;
         setUploadSummary(uploadResult);
       }
 
@@ -279,7 +341,11 @@ export default function AIAssistant() {
         { background: true }
       );
 
+      if (currentSubmit !== submitSeqRef.current) return;
+
+      pollingRunIdRef.current = startResult?.run_id || null;
       setInvestigationState(startResult);
+      setIncidentId(newIncidentId);
 
       if (isTerminal(startResult) && getStatus(startResult) === "FAILED") {
         setError(
@@ -290,9 +356,12 @@ export default function AIAssistant() {
         setNotice("Investigation request accepted by the backend.");
       }
     } catch (err) {
+      if (currentSubmit !== submitSeqRef.current) return;
       setError(err.message || "Unable to start investigation.");
     } finally {
-      setLoading(false);
+      if (currentSubmit === submitSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -300,10 +369,19 @@ export default function AIAssistant() {
   useEffect(() => {
     if (!incidentId) return;
 
+    const currentRunId = pollingRunIdRef.current;
     let active = true;
     let timer = null;
     let attempts = 0;
     let requestInProgress = false;
+
+    const stopPolling = () => {
+      active = false;
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
 
     const pollState = async () => {
       if (!active || requestInProgress || attempts >= 120) {
@@ -314,40 +392,71 @@ export default function AIAssistant() {
 
       try {
         const result = await getInvestigationState(incidentId);
-         console.log(
-  "INVESTIGATION RESPONSE:",
-  JSON.stringify(result, null, 2)
-);
 
         if (!active) return;
+
+        // Guard against stale responses from another incident or run.
+        if (result?.incident_id && result.incident_id !== incidentId) {
+          return;
+        }
+        if (
+          currentRunId &&
+          result?.is_running === true &&
+          result?.run_id &&
+          result.run_id !== currentRunId
+        ) {
+          return;
+        }
 
         setInvestigationState(result);
         attempts += 1;
 
-        const failed = getStatus(result) === "FAILED";
+        const outcome = classifyInvestigationOutcome(result);
 
-        if (failed) {
+        if (outcome === "PARTIAL") {
+          setError(
+            result?.contradiction_status === "FAILED"
+              ? `Contradiction evaluation failed (${getBackendError(result) || "see details"}). Consolidated report is preserved below.`
+              : ""
+          );
+          setNotice(
+            "Investigation partially completed. Review available findings below."
+          );
+          stopPolling();
+        } else if (outcome === "FAILED") {
           setError(
             getBackendError(result) ||
-            "The backend investigation workflow failed."
+              "The backend investigation workflow failed."
           );
           setNotice("");
-          clearInterval(timer);
-        } else if (isTerminal(result)) {
+          stopPolling();
+        } else if (outcome === "AWAITING_REVIEW") {
+          setNotice(
+            "Investigation workflow completed and is paused awaiting human review."
+          );
+          stopPolling();
+        } else if (outcome === "COMPLETED") {
           setNotice("Investigation workflow finished.");
-          clearInterval(timer);
+          stopPolling();
+        } else if (outcome === "NO_RUN" && result?.is_running === false) {
+          setNotice(
+            "No completed investigation run state is available for this incident."
+          );
+          stopPolling();
+        } else if (isTerminal(result)) {
+          stopPolling();
         } else if (attempts >= 120) {
           setNotice(
             "Status polling limit reached. The incident is still available for review."
           );
-          clearInterval(timer);
+          stopPolling();
         }
       } catch (err) {
         if (active) {
           setError(
             `Unable to refresh investigation status: ${err.message}`
           );
-          clearInterval(timer);
+          stopPolling();
         }
       } finally {
         requestInProgress = false;
@@ -357,26 +466,29 @@ export default function AIAssistant() {
     timer = setInterval(pollState, 2500);
     pollState();
 
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
+    return stopPolling;
   }, [incidentId]);
 
+  const outcome = classifyInvestigationOutcome(investigationState);
   const status = getStatus(investigationState);
   const backendError = getBackendError(investigationState);
 
   const engineStatus = loading
     ? "STARTING"
-    : status === "FAILED"
+    : outcome === "FAILED"
       ? "FAILED"
-      : investigationState
-        ? isTerminal(investigationState)
-          ? "COMPLETED"
-          : "INVESTIGATING"
-        : "READY";
+      : outcome === "PARTIAL"
+        ? "PARTIALLY COMPLETED"
+        : outcome === "AWAITING_REVIEW"
+          ? "AWAITING REVIEW"
+          : outcome === "COMPLETED"
+            ? "COMPLETED"
+            : outcome === "RUNNING"
+              ? "INVESTIGATING"
+              : "READY";
 
-  const isFailed = status === "FAILED";
+  const isFailed = outcome === "FAILED";
+  const isPartial = outcome === "PARTIAL";
 
   return (
     <div className="assistant-workspace">
@@ -687,12 +799,14 @@ export default function AIAssistant() {
               {incidentId ? (
                 <>
                   <div className="investigation-empty-icon">
-                    {isFailed ? (
+                    {isFailed || isPartial ? (
                       <AlertTriangle size={22} />
-                    ) : isTerminal(investigationState) ? (
+                    ) : outcome === "COMPLETED" || outcome === "AWAITING_REVIEW" ? (
                       <CheckCircle2 size={22} />
-                    ) : (
+                    ) : outcome === "RUNNING" ? (
                       <LoaderCircle size={22} />
+                    ) : (
+                      <Clock3 size={22} />
                     )}
                   </div>
                   <h4>{status}</h4>

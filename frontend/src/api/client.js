@@ -272,3 +272,35 @@ export async function getInvestigationState(incidentId) {
     method: "GET",
   });
 }
+
+export async function getOrchestration(incidentId) {
+  return request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/orchestration`,
+    { method: "GET" }
+  );
+}
+
+export async function submitReview(
+  incidentId,
+  { decision, hypothesis_id = null, notes = null }
+) {
+  const body = { decision };
+  if (typeof hypothesis_id === "string" && hypothesis_id.trim()) {
+    body.hypothesis_id = hypothesis_id.trim();
+  }
+  if (typeof notes === "string" && notes.trim()) {
+    body.notes = notes.trim();
+  }
+  return request(`/api/incidents/${encodeURIComponent(incidentId)}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getPostmortem(incidentId) {
+  return request(
+    `/api/incidents/${encodeURIComponent(incidentId)}/postmortem`,
+    { method: "GET" }
+  );
+}

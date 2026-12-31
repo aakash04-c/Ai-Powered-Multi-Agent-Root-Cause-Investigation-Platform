@@ -211,6 +211,9 @@ export default function IncidentDetailPage() {
             loading={stateLoading}
             error={stateError}
             onRefresh={loadState}
+            onReviewSubmitted={async () => {
+              await Promise.all([loadIncident(), loadState()]);
+            }}
           />
         )}
 

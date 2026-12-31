@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -6,11 +6,14 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  FileText,
+  Loader2,
+  RefreshCw,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { EmptyState, ErrorBanner, LoadingState } from "./StateFeedback";
-import { listEvidence } from "../api/client";
+import { getPostmortem, listEvidence, submitReview } from "../api/client";
 import "./ReviewTab.css";
 
 const SCORE_METRICS = [
@@ -334,7 +337,7 @@ function getVerdictStyle(verdict) {
   if (upper === "SUPPORTED" || upper === "SURVIVED" || upper === "CONFIRMED") {
     return "bg-success-bg text-success border-success-border";
   }
-  if (upper === "REFUTED") {
+  if (upper === "REFUTED" || upper === "CONTRADICTED") {
     return "bg-danger-bg text-danger border-danger-border";
   }
   if (upper === "WEAKENED") {
@@ -449,6 +452,255 @@ function formatEvidenceFallback(payload) {
   }
 }
 
+function PostmortemReportPanel({
+  postmortem,
+  loading,
+  error,
+  onRefresh,
+}) {
+  const [showMarkdown, setShowMarkdown] = useState(false);
+
+  if (loading && !postmortem) {
+    return (
+      <div className="bg-surface border border-border rounded-[8px] p-4 flex items-center gap-2 text-[12px] text-muted">
+        <Loader2 size={14} className="animate-spin" />
+        <span>Checking for finalized postmortem report...</span>
+      </div>
+    );
+  }
+
+  if (error && !postmortem) {
+    return <ErrorBanner error={error} onRetry={onRefresh} />;
+  }
+
+  if (!postmortem) {
+    return null;
+  }
+
+  const isApproved =
+    String(postmortem.review_status || "").toUpperCase() === "APPROVED";
+  const scoreLabel = formatConfidence(postmortem.confidence_score);
+  const valSummary = postmortem.validation_summary || null;
+
+  return (
+    <section
+      className={`bg-surface border rounded-[8px] p-4 space-y-4 ${
+        isApproved ? "border-success-border" : "border-danger-border"
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <FileText
+              size={16}
+              className={isApproved ? "text-success" : "text-danger"}
+            />
+            <h3 className="text-[14px] font-semibold text-ink">
+              Finalized Postmortem Report
+            </h3>
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${
+                isApproved
+                  ? "bg-success-bg text-success border-success-border"
+                  : "bg-danger-bg text-danger border-danger-border"
+              }`}
+            >
+              {postmortem.review_status}
+            </span>
+            {postmortem.verdict && (
+              <span
+                className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${getVerdictStyle(
+                  postmortem.verdict
+                )}`}
+              >
+                {postmortem.verdict}
+              </span>
+            )}
+            {scoreLabel && (
+              <span className="font-mono text-[11px] font-medium text-ink">
+                Confidence: {scoreLabel}
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] font-mono text-muted">
+            Report ID: {postmortem.report_id}
+            {postmortem.approved_hypothesis_id
+              ? ` · Approved: ${postmortem.approved_hypothesis_id}`
+              : ""}
+            {postmortem.reviewed_at
+              ? ` · Reviewed: ${String(postmortem.reviewed_at).replace("T", " ").slice(0, 19)} UTC`
+              : ""}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-medium text-ink bg-bg border border-border rounded-[5px] hover:bg-neutral-bg cursor-pointer disabled:opacity-60"
+        >
+          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      {postmortem.root_cause_title && (
+        <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1">
+          <div className="text-[11px] font-medium text-muted">
+            Confirmed Root Cause
+          </div>
+          <div className="text-[13px] font-medium text-ink leading-snug">
+            {postmortem.root_cause_title}
+          </div>
+        </div>
+      )}
+
+      {postmortem.investigation_summary && (
+        <div className="space-y-1">
+          <div className="text-[12px] font-medium text-muted">
+            Investigation Summary
+          </div>
+          <p className="text-[13px] text-text leading-relaxed">
+            {postmortem.investigation_summary}
+          </p>
+        </div>
+      )}
+
+      {postmortem.evaluation_summary && (
+        <div className="space-y-1">
+          <div className="text-[12px] font-medium text-muted">
+            Evaluation Summary
+          </div>
+          <p className="text-[13px] text-text leading-relaxed whitespace-pre-line">
+            {postmortem.evaluation_summary}
+          </p>
+        </div>
+      )}
+
+      {postmortem.reviewer_notes && (
+        <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1">
+          <div className="text-[11px] font-medium text-muted">
+            Reviewer Notes
+          </div>
+          <p className="text-[12px] text-text whitespace-pre-wrap">
+            {postmortem.reviewer_notes}
+          </p>
+        </div>
+      )}
+
+      <ScoreBreakdownPanel breakdown={postmortem.score_breakdown} />
+
+      {valSummary && (
+        <div className="bg-bg border border-border rounded-[6px] p-3 flex flex-wrap items-center gap-3 text-[12px]">
+          <span className="font-medium text-ink">Validation:</span>
+          {typeof valSummary.id_valid === "boolean" && (
+            <span className={valSummary.id_valid ? "text-success" : "text-warning"}>
+              IDs {valSummary.id_valid ? "Verified" : "Warning"}
+            </span>
+          )}
+          {typeof valSummary.timestamp_valid === "boolean" && (
+            <span
+              className={
+                valSummary.timestamp_valid ? "text-success" : "text-warning"
+              }
+            >
+              Timeline {valSummary.timestamp_valid ? "Verified" : "Warning"}
+            </span>
+          )}
+        </div>
+      )}
+
+      {((Array.isArray(postmortem.claims_verified) &&
+        postmortem.claims_verified.length > 0) ||
+        (Array.isArray(postmortem.claims_contradicted) &&
+          postmortem.claims_contradicted.length > 0)) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {Array.isArray(postmortem.claims_verified) &&
+            postmortem.claims_verified.length > 0 && (
+              <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                <div className="text-[12px] font-medium text-ink">
+                  Claims Verified ({postmortem.claims_verified.length})
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-[12px] text-text">
+                  {postmortem.claims_verified.map((c, idx) => (
+                    <li key={idx}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          {Array.isArray(postmortem.claims_contradicted) &&
+            postmortem.claims_contradicted.length > 0 && (
+              <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                <div className="text-[12px] font-medium text-ink">
+                  Claims Contradicted ({postmortem.claims_contradicted.length})
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
+                  {postmortem.claims_contradicted.map((c, idx) => (
+                    <li key={idx}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+        </div>
+      )}
+
+      {((Array.isArray(postmortem.supporting_evidence_ids) &&
+        postmortem.supporting_evidence_ids.length > 0) ||
+        (Array.isArray(postmortem.contradicting_evidence_ids) &&
+          postmortem.contradicting_evidence_ids.length > 0)) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <EvidenceList
+            title="Supporting Evidence IDs"
+            items={postmortem.supporting_evidence_ids || []}
+            tone="supporting"
+          />
+          <EvidenceList
+            title="Contradicting Evidence IDs"
+            items={postmortem.contradicting_evidence_ids || []}
+            tone="contradicting"
+          />
+        </div>
+      )}
+
+      {Array.isArray(postmortem.evidence_gaps) &&
+        postmortem.evidence_gaps.length > 0 && (
+          <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+            <div className="text-[12px] font-medium text-ink">
+              Evidence Gaps ({postmortem.evidence_gaps.length})
+            </div>
+            <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
+              {postmortem.evidence_gaps.map((gap, idx) => (
+                <li key={idx}>{gap}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+      {postmortem.report_markdown && (
+        <div className="border border-border rounded-[6px] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowMarkdown((prev) => !prev)}
+            className="w-full px-3 py-2 bg-bg flex items-center justify-between text-[12px] font-medium text-ink cursor-pointer"
+          >
+            <span>Postmortem Markdown Report</span>
+            {showMarkdown ? (
+              <ChevronDown size={15} />
+            ) : (
+              <ChevronRight size={15} />
+            )}
+          </button>
+          {showMarkdown && (
+            <pre className="p-3 m-0 text-[12px] font-mono text-text bg-surface border-t border-border whitespace-pre-wrap overflow-x-auto max-h-96">
+              {postmortem.report_markdown}
+            </pre>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function ReviewTab({
   incidentId,
   incident,
@@ -456,10 +708,99 @@ export default function ReviewTab({
   loading,
   error,
   onRefresh,
+  onReviewSubmitted,
 }) {
   const [expandedIndex, setExpandedIndex] = useState(0);
-  const [reviewDecision, setReviewDecision] = useState(null);
+  const [reviewerNotes, setReviewerNotes] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+  const [submitNotice, setSubmitNotice] = useState(null);
+  const [postmortem, setPostmortem] = useState(null);
+  const [postmortemLoading, setPostmortemLoading] = useState(false);
+  const [postmortemError, setPostmortemError] = useState(null);
   const [apiEvidenceById, setApiEvidenceById] = useState({});
+  const postmortemReqIdRef = useRef(0);
+  const reviewReqIdRef = useRef(0);
+
+  const loadPostmortem = useCallback(async () => {
+    if (!incidentId) return;
+    const reqId = ++postmortemReqIdRef.current;
+    setPostmortemLoading(true);
+    setPostmortemError(null);
+    try {
+      const data = await getPostmortem(incidentId);
+      if (reqId !== postmortemReqIdRef.current) return;
+      setPostmortem(data);
+    } catch (err) {
+      if (reqId !== postmortemReqIdRef.current) return;
+      if (err?.status === 404) {
+        setPostmortem(null);
+      } else {
+        setPostmortemError(
+          err?.message || "Unable to load finalized postmortem report."
+        );
+      }
+    } finally {
+      if (reqId === postmortemReqIdRef.current) {
+        setPostmortemLoading(false);
+      }
+    }
+  }, [incidentId]);
+
+  useEffect(() => {
+    postmortemReqIdRef.current += 1;
+    reviewReqIdRef.current += 1;
+    setPostmortem(null);
+    setPostmortemError(null);
+    setSubmitError(null);
+    setSubmitNotice(null);
+    setReviewerNotes("");
+    setSubmittingReview(false);
+    loadPostmortem();
+
+    return () => {
+      postmortemReqIdRef.current += 1;
+      reviewReqIdRef.current += 1;
+    };
+  }, [incidentId, loadPostmortem]);
+
+  const handleSubmitReview = async ({ decision, hypothesisId = null }) => {
+    if (!incidentId || submittingReview) return;
+    const reqId = ++reviewReqIdRef.current;
+    setSubmittingReview(true);
+    setSubmitError(null);
+    setSubmitNotice(null);
+
+    try {
+      const saved = await submitReview(incidentId, {
+        decision,
+        hypothesis_id: decision === "APPROVED" ? hypothesisId : null,
+        notes: reviewerNotes.trim() || null,
+      });
+      if (reqId !== reviewReqIdRef.current) return;
+
+      setPostmortem(saved);
+      setPostmortemError(null);
+      setSubmitNotice(
+        decision === "APPROVED"
+          ? `Approved ${saved.approved_hypothesis_id || hypothesisId || "root cause"} and saved postmortem report.`
+          : "Rejected all proposed explanations and saved postmortem report."
+      );
+
+      if (onReviewSubmitted) {
+        await onReviewSubmitted();
+      } else if (onRefresh) {
+        await onRefresh();
+      }
+    } catch (err) {
+      if (reqId !== reviewReqIdRef.current) return;
+      setSubmitError(err?.message || "Failed to submit human review decision.");
+    } finally {
+      if (reqId === reviewReqIdRef.current) {
+        setSubmittingReview(false);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!incidentId) return;
@@ -502,8 +843,13 @@ export default function ReviewTab({
     };
   }, [incidentId]);
 
-  const { hypotheses, sourceLabel, investigationSummary, causalRelationships } =
-    useMemo(() => {
+  const {
+    hypotheses,
+    sourceLabel,
+    investigationSummary,
+    causalRelationships,
+    canApproveRanked,
+  } = useMemo(() => {
     const snap = stateData?.state_snapshot || {};
     const report = stateData?.aggregated_report || snap.aggregated_report;
     const consolidated = Array.isArray(report?.consolidated_hypotheses)
@@ -635,6 +981,7 @@ export default function ReviewTab({
         causalRelationships: Array.isArray(report?.causal_relationships)
           ? report.causal_relationships
           : [],
+        canApproveRanked: true,
       };
     }
 
@@ -658,6 +1005,7 @@ export default function ReviewTab({
         causalRelationships: Array.isArray(report?.causal_relationships)
           ? report.causal_relationships
           : [],
+        canApproveRanked: false,
       };
     }
 
@@ -684,12 +1032,12 @@ export default function ReviewTab({
       sourceLabel: "Hypothesis Agent Findings",
       investigationSummary: null,
       causalRelationships: [],
+      canApproveRanked: false,
     };
   }, [stateData, apiEvidenceById]);
 
   useEffect(() => {
     setExpandedIndex(0);
-    setReviewDecision(null);
   }, [hypotheses.length]);
 
   if (loading && !stateData) {
@@ -702,64 +1050,100 @@ export default function ReviewTab({
 
   if (hypotheses.length === 0) {
     return (
-      <EmptyState
-        title="No Ranked Hypotheses Yet"
-        description="Run the investigation workflow in the Investigation Pipeline tab first to generate hypotheses for review."
-      />
+      <div className="review-tab space-y-4">
+        <PostmortemReportPanel
+          postmortem={postmortem}
+          loading={postmortemLoading}
+          error={postmortemError}
+          onRefresh={loadPostmortem}
+        />
+        {!postmortem && !postmortemLoading && (
+          <EmptyState
+            title="No Ranked Hypotheses Yet"
+            description="Run the investigation workflow in the Investigation Pipeline tab first to generate hypotheses for review."
+          />
+        )}
+      </div>
     );
   }
 
   return (
      <div className="review-tab space-y-4">
-      <div className="bg-surface border border-border rounded-[8px] p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-accent" />
-            <h2 className="text-[13px] font-semibold text-ink">
-              Root Cause Review ({hypotheses.length} Ranked{" "}
-              {hypotheses.length === 1 ? "Explanation" : "Explanations"})
-            </h2>
+      <PostmortemReportPanel
+        postmortem={postmortem}
+        loading={postmortemLoading}
+        error={postmortemError}
+        onRefresh={loadPostmortem}
+      />
+
+      <div className="bg-surface border border-border rounded-[8px] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-accent" />
+              <h2 className="text-[13px] font-semibold text-ink">
+                Root Cause Review ({hypotheses.length} Ranked{" "}
+                {hypotheses.length === 1 ? "Explanation" : "Explanations"})
+              </h2>
+            </div>
+            <p className="text-[12px] text-muted">
+              Source: <span className="font-mono">{sourceLabel}</span>
+            </p>
           </div>
-          <p className="text-[12px] text-muted">
-            Source: <span className="font-mono">{sourceLabel}</span>
-          </p>
+
+          <button
+            type="button"
+            disabled={submittingReview || Boolean(stateData?.is_running)}
+            onClick={() =>
+              handleSubmitReview({ decision: "REJECTED", hypothesisId: null })
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-danger bg-danger-bg border border-danger-border rounded-[5px] hover:opacity-90 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {submittingReview ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <XCircle size={15} />
+            )}
+            <span>Reject All</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            setReviewDecision({
-              decision: "reject",
-              hypothesisId: null,
-              text: "All proposed explanations rejected. Marked for further manual investigation.",
-            })
-          }
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium text-danger bg-danger-bg border border-danger-border rounded-[5px] hover:opacity-90 cursor-pointer"
-        >
-          <XCircle size={15} />
-          <span>Reject All</span>
-        </button>
+        <div className="space-y-1">
+          <label
+            htmlFor="reviewer-notes"
+            className="block text-[11px] font-medium text-muted"
+          >
+            Reviewer Notes (Optional)
+          </label>
+          <textarea
+            id="reviewer-notes"
+            rows={2}
+            value={reviewerNotes}
+            disabled={submittingReview}
+            onChange={(e) => setReviewerNotes(e.target.value)}
+            placeholder="Add context for approving or rejecting the proposed root cause..."
+            className="w-full px-3 py-2 text-[12px] bg-bg border border-border rounded-[5px] text-text placeholder:text-muted focus:outline-none focus:border-accent"
+          />
+        </div>
       </div>
 
-      {reviewDecision && (
+      {submitError && <ErrorBanner error={submitError} />}
+
+      {submitNotice && (
         <div
+          role="status"
           className={`px-3.5 py-2.5 rounded-[6px] border text-[13px] flex items-center gap-2 ${
-            reviewDecision.decision === "approve"
+            postmortem?.review_status === "APPROVED"
               ? "bg-success-bg border-success-border text-success"
               : "bg-danger-bg border-danger-border text-danger"
           }`}
         >
-          {reviewDecision.decision === "approve" ? (
+          {postmortem?.review_status === "APPROVED" ? (
             <CheckCircle2 size={16} />
           ) : (
             <XCircle size={16} />
           )}
-          <span>
-            {reviewDecision.text}{" "}
-            <span className="font-mono text-[11px] opacity-80">
-              (Review API hook pending)
-            </span>
-          </span>
+          <span>{submitNotice}</span>
         </div>
       )}
 
@@ -842,8 +1226,8 @@ export default function ReviewTab({
           const isOpen = expandedIndex === idx;
           const confLabel = formatConfidence(item.confidence);
           const isApproved =
-            reviewDecision?.decision === "approve" &&
-            reviewDecision?.hypothesisId === item.id;
+            postmortem?.review_status === "APPROVED" &&
+            postmortem?.approved_hypothesis_id === item.id;
 
           return (
             <div
@@ -1041,17 +1425,32 @@ export default function ReviewTab({
 
                     <button
                       type="button"
+                      disabled={
+                        submittingReview ||
+                        Boolean(stateData?.is_running) ||
+                        !canApproveRanked
+                      }
+                      title={
+                        !canApproveRanked
+                          ? "Approval requires ranked hypotheses from Contradiction & Ranking."
+                          : "Approve this hypothesis and finalize postmortem report"
+                      }
                       onClick={() =>
-                        setReviewDecision({
-                          decision: "approve",
+                        handleSubmitReview({
+                          decision: "APPROVED",
                           hypothesisId: item.id,
-                          text: `Approved Hypothesis #${item.rank} (${item.id}) as confirmed root cause.`,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium text-accent-contrast bg-accent hover:bg-accent-hover rounded-[5px] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium text-accent-contrast bg-accent hover:bg-accent-hover rounded-[5px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      <CheckCircle2 size={15} />
-                      <span>Approve Root Cause</span>
+                      {submittingReview ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <CheckCircle2 size={15} />
+                      )}
+                      <span>
+                        {isApproved ? "Approved (Update)" : "Approve Root Cause"}
+                      </span>
                     </button>
                   </div>
                 </div>

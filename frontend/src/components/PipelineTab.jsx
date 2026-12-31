@@ -1,11 +1,12 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   Circle,
   Loader2,
   Play,
+  RefreshCw,
   XCircle,
   GitBranch,
   BrainCircuit,
@@ -14,9 +15,14 @@ import {
   Clock3,
   Activity,
   Layers3,
+  ListChecks,
 } from "lucide-react";
 
-import { getInvestigationState, runInvestigation } from "../api/client";
+import {
+  getInvestigationState,
+  getOrchestration,
+  runInvestigation,
+} from "../api/client";
 import { ErrorBanner } from "./StateFeedback";
 import { WorkflowStatusBadge } from "./StatusBadge";
 import { formatDateTime } from "../utils/format";
@@ -78,9 +84,19 @@ const GRAPH_NODES = [
     label: "Contradiction & Ranking",
     description: "Challenge hypotheses with RAG + ID/timeline checks and rank Top 3.",
   },
+  {
+    id: "human_review",
+    label: "Human Review",
+    description: "Approve a ranked root cause or reject all explanations in the Review tab.",
+  },
+  {
+    id: "finalize_postmortem",
+    label: "Finalize Postmortem",
+    description: "Persist the human-reviewed postmortem report and sync incident status.",
+  },
 ];
 
-const PLANNED_STAGES = ["Human Review & Final Sign-off"];
+const PLANNED_STAGES = [];
 
 const STATUS_STAGE_ORDER = {
   received: 1,
@@ -328,15 +344,56 @@ function getNodeReport(nodeId, resultObj, aggregatedReport) {
     }
   }
 
+  if (nodeId === "human_review") {
+    const rStatus = resultObj.review_status;
+    if (rStatus === "APPROVED") {
+      return {
+        status: "APPROVED",
+        detail: resultObj.approved_hypothesis_id
+          ? `Approved ${resultObj.approved_hypothesis_id}`
+          : "Root cause approved",
+      };
+    }
+    if (rStatus === "REJECTED") {
+      return {
+        status: "REJECTED",
+        detail: "All proposed explanations rejected",
+      };
+    }
+    const hasRanked =
+      Array.isArray(resultObj.top_ranked_hypotheses) &&
+      resultObj.top_ranked_hypotheses.length > 0;
+    if (
+      rStatus === "PENDING_REVIEW" ||
+      (resultObj.contradiction_status === "COMPLETED" && hasRanked)
+    ) {
+      return {
+        status: "PENDING_REVIEW",
+        detail: "Paused — submit decision in the Review tab",
+      };
+    }
+  }
+
+  if (nodeId === "finalize_postmortem") {
+    if (resultObj.postmortem_report_id) {
+      return {
+        status: "COMPLETED",
+        detail: `Postmortem saved (${String(resultObj.postmortem_report_id).slice(0, 8)}...)`,
+      };
+    }
+  }
+
   return null;
 }
 
 function getNodeVisualStatus(status) {
   const upper = String(status || "").toUpperCase();
 
-  if (upper === "PARTIAL") return "partial";
+  if (upper === "PARTIAL" || upper === "PENDING_REVIEW") return "partial";
 
-  if (upper === "FAILED" || upper === "BLOCKED") return "failed";
+  if (upper === "FAILED" || upper === "BLOCKED" || upper === "REJECTED") {
+    return "failed";
+  }
 
   if (upper === "RUNNING" || upper === "IN_PROGRESS") return "running";
 
@@ -348,6 +405,7 @@ function getNodeVisualStatus(status) {
       "COMPLETED",
       "SCHEDULED",
       "GENERATED",
+      "APPROVED",
     ].includes(upper)
   ) {
     return "completed";
@@ -389,6 +447,10 @@ export default function PipelineTab({
   const [liveStateData, setLiveStateData] = useState(null);
   const [lastResult, setLastResult] = useState(null);
   const [activeRunId, setActiveRunId] = useState(stateData?.run_id || null);
+  const [orchestrationData, setOrchestrationData] = useState(null);
+  const [orchestrationLoading, setOrchestrationLoading] = useState(false);
+  const [orchestrationError, setOrchestrationError] = useState(null);
+  const orchestrationReqIdRef = useRef(0);
 
   const effectiveStateData = running
     ? liveStateData
@@ -511,6 +573,16 @@ export default function PipelineTab({
     effectiveStateData?.state_snapshot?.completed_at ||
     null;
 
+  const isPartialContradictionFailure =
+    !running &&
+    contraStatus === "FAILED" &&
+    aggStatus === "completed" &&
+    !runError &&
+    orchStatus !== "FAILED" &&
+    orchStatus !== "BLOCKED" &&
+    aggStatus !== "failed" &&
+    aggStatus !== "FAILED";
+
   const isFailed =
     Boolean(runError) ||
     effectiveStatus === "failed" ||
@@ -518,16 +590,25 @@ export default function PipelineTab({
     orchStatus === "FAILED" ||
     orchStatus === "BLOCKED" ||
     aggStatus === "failed" ||
-    contraStatus === "FAILED" ||
-    activeErrors.length > 0;
+    aggStatus === "FAILED" ||
+    (contraStatus === "FAILED" && !isPartialContradictionFailure) ||
+    (activeErrors.length > 0 && !isPartialContradictionFailure);
 
   const isDone =
     !running &&
     !isFailed &&
+    !isPartialContradictionFailure &&
     (contraStatus === "COMPLETED" ||
       aggStatus === "completed" ||
       effectiveStatus === "READY" ||
-      effectiveStatus === "PARTIALLY_READY");
+      effectiveStatus === "PARTIALLY_READY" ||
+      effectiveStatus === "completed");
+
+  useEffect(() => {
+    return () => {
+      orchestrationReqIdRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     setLiveStateData(null);
@@ -536,7 +617,55 @@ export default function PipelineTab({
     setRunError(stateData?.run_error || null);
     setRunning(Boolean(stateData?.is_running));
     setActiveRunId(stateData?.run_id || null);
+    orchestrationReqIdRef.current += 1;
+    setOrchestrationData(null);
+    setOrchestrationLoading(false);
+    setOrchestrationError(null);
   }, [incidentId]);
+
+  const loadOrchestration = useCallback(async () => {
+    const reqId = ++orchestrationReqIdRef.current;
+    setOrchestrationLoading(true);
+    setOrchestrationError(null);
+    try {
+      const data = await getOrchestration(incidentId);
+      if (reqId !== orchestrationReqIdRef.current) return;
+      setOrchestrationData(data);
+    } catch (err) {
+      if (reqId !== orchestrationReqIdRef.current) return;
+      setOrchestrationError(
+        err?.message || "Unable to load context summary and orchestrator plan."
+      );
+    } finally {
+      if (reqId === orchestrationReqIdRef.current) {
+        setOrchestrationLoading(false);
+      }
+    }
+  }, [incidentId]);
+
+  const hasCheckpointOrchestration = Boolean(
+    effectiveStateData?.state_snapshot?.context_summary &&
+      effectiveStateData?.state_snapshot?.orchestrator_plan
+  );
+
+  useEffect(() => {
+    if (
+      !running &&
+      hasCheckpointOrchestration &&
+      !orchestrationData &&
+      !orchestrationLoading &&
+      !orchestrationError
+    ) {
+      loadOrchestration();
+    }
+  }, [
+    running,
+    hasCheckpointOrchestration,
+    orchestrationData,
+    orchestrationLoading,
+    orchestrationError,
+    loadOrchestration,
+  ]);
 
   useEffect(() => {
     if (stateData?.is_running && !running) {
@@ -574,26 +703,64 @@ export default function PipelineTab({
           setRunning(false);
 
           const snap = fresh?.state_snapshot || {};
+          const freshContra =
+            fresh?.contradiction_status || snap?.contradiction_status || null;
+          const freshAgg =
+            fresh?.aggregation_status || snap?.aggregation_status || null;
+          const freshOrch =
+            fresh?.orchestration_status || snap?.orchestration_status || null;
+          const hasFreshErrors =
+            (Array.isArray(fresh?.errors) && fresh.errors.length > 0) ||
+            (Array.isArray(snap?.errors) && snap.errors.length > 0);
+          const isPartialContradictionFail =
+            freshContra === "FAILED" &&
+            freshAgg === "completed" &&
+            !fresh?.run_error &&
+            freshOrch !== "FAILED" &&
+            freshOrch !== "BLOCKED" &&
+            fresh?.status !== "failed" &&
+            fresh?.status !== "BLOCKED";
 
           const failedRun =
             Boolean(fresh?.run_error) ||
+            Boolean(fresh?.orchestration_error) ||
+            Boolean(fresh?.aggregation_error) ||
             fresh?.status === "failed" ||
             fresh?.status === "BLOCKED" ||
-            fresh?.orchestration_status === "FAILED" ||
-            fresh?.orchestration_status === "BLOCKED" ||
-            fresh?.aggregation_status === "failed" ||
-            (Array.isArray(fresh?.errors) && fresh.errors.length > 0);
+            freshOrch === "FAILED" ||
+            freshOrch === "BLOCKED" ||
+            freshAgg === "failed" ||
+            freshAgg === "FAILED" ||
+            freshContra === "FAILED" ||
+            hasFreshErrors;
 
-          if (fresh?.run_error) {
-            setRunError(fresh.run_error);
-          } else if (!failedRun) {
+          if (isPartialContradictionFail) {
             setRunSuccess({
-              status:
-                snap?.aggregation_status === "completed"
-                  ? "COMPLETED"
-                  : fresh?.status || "Completed",
+              status: "PARTIALLY COMPLETED",
+              partial: true,
+              detail:
+                "Result aggregation completed, but contradiction evaluation failed. Consolidated report and findings are preserved below.",
               completed_at: snap?.completed_at || null,
             });
+          } else if (fresh?.run_error) {
+            setRunError(fresh.run_error);
+          } else if (!failedRun) {
+            const hasCompletedOutcome =
+              freshContra === "COMPLETED" ||
+              freshAgg === "completed" ||
+              fresh?.status === "READY" ||
+              fresh?.status === "PARTIALLY_READY" ||
+              fresh?.status === "completed";
+            if (hasCompletedOutcome) {
+              setRunSuccess({
+                status:
+                  freshContra === "COMPLETED" || freshAgg === "completed"
+                    ? "COMPLETED"
+                    : fresh?.status || "Completed",
+                partial: false,
+                completed_at: snap?.completed_at || null,
+              });
+            }
           }
 
           if (onInvestigationComplete) {
@@ -624,6 +791,10 @@ export default function PipelineTab({
     setLastResult(null);
     setLiveStateData(null);
     setActiveRunId(null);
+    orchestrationReqIdRef.current += 1;
+    setOrchestrationData(null);
+    setOrchestrationError(null);
+    setOrchestrationLoading(false);
 
     try {
       const result = await runInvestigation(incidentId, {
@@ -724,6 +895,8 @@ export default function PipelineTab({
             <div className="pipeline-main-status">
               {running ? (
                 <WorkflowStatusBadge status="Running" />
+              ) : isPartialContradictionFailure ? (
+                <WorkflowStatusBadge status="PARTIAL" />
               ) : isFailed ? (
                 <WorkflowStatusBadge
                   status={
@@ -868,9 +1041,27 @@ export default function PipelineTab({
         </div>
       )}
 
-      {/* SUCCESS NOTICE */}
+      {/* SUCCESS / PARTIAL NOTICE */}
 
-      {runSuccess && !runError && (
+      {runSuccess && runSuccess.partial && (
+        <div className="pipeline-warning-panel">
+          <div className="pipeline-warning-heading">
+            <AlertTriangle size={19} />
+            <strong>Investigation partially completed ({runSuccess.status})</strong>
+          </div>
+
+          <p>{runSuccess.detail}</p>
+
+          {runSuccess.completed_at && (
+            <p>
+              Last completed stage:{" "}
+              {formatDateTime(runSuccess.completed_at)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {runSuccess && !runSuccess.partial && !runError && !isFailed && (
         <div className="pipeline-success-notice">
           <CheckCircle2 size={19} />
 
@@ -992,6 +1183,390 @@ export default function PipelineTab({
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* CONTEXT SUMMARY & ORCHESTRATOR PLAN */}
+
+      <section className="pipeline-section">
+        <div className="pipeline-section-header">
+          <div className="pipeline-section-heading">
+            <div className="pipeline-section-icon blue">
+              <ListChecks size={19} />
+            </div>
+
+            <div>
+              <h3>Context Summary &amp; Orchestrator Plan</h3>
+              <p>
+                {orchestrationData?.source === "checkpoint"
+                  ? "Loaded from saved investigation checkpoint"
+                  : orchestrationData?.source === "computed"
+                    ? "Computed directly from incident evidence"
+                    : "Inspect readiness context and dynamically generated tasks"}
+              </p>
+            </div>
+          </div>
+
+          <div className="pipeline-orch-actions">
+            {orchestrationData?.source && (
+              <span className="pipeline-section-count">
+                source: {orchestrationData.source}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={loadOrchestration}
+              disabled={orchestrationLoading || running}
+              className="pipeline-orch-button"
+            >
+              <RefreshCw
+                size={14}
+                className={orchestrationLoading ? "animate-spin" : ""}
+              />
+              <span>
+                {orchestrationLoading
+                  ? "Loading..."
+                  : orchestrationData
+                    ? "Refresh Plan"
+                    : "Load Context & Plan"}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="pipeline-orch-content">
+          {orchestrationError && <ErrorBanner error={orchestrationError} />}
+
+          {orchestrationData?.orchestration_error && (
+            <ErrorBanner error={orchestrationData.orchestration_error} />
+          )}
+
+          {orchestrationLoading && !orchestrationData && (
+            <div className="pipeline-orch-loading" role="status">
+              <Loader2 size={16} className="animate-spin" />
+              <span>Loading context summary and orchestrator plan...</span>
+            </div>
+          )}
+
+          {!orchestrationData && !orchestrationLoading && !orchestrationError && (
+            <p className="pipeline-orch-empty">
+              No orchestration payload loaded yet. Click{" "}
+              <strong>Load Context &amp; Plan</strong> to fetch{" "}
+              <span className="font-mono">
+                GET /api/incidents/{incidentId.slice(0, 8)}.../orchestration
+              </span>
+              .
+            </p>
+          )}
+
+          {orchestrationData?.context_summary && (() => {
+            const cs = orchestrationData.context_summary;
+            const ctx = cs.incident_context || {};
+            const verdict = cs.readiness_verdict || {};
+            const overview = cs.evidence_overview || {};
+            const constraints = cs.investigation_constraints || {};
+            const observations = Array.isArray(cs.key_observations)
+              ? cs.key_observations
+              : [];
+            const availableEvidence = Array.isArray(cs.available_evidence)
+              ? cs.available_evidence
+              : [];
+            const gaps = Array.isArray(cs.evidence_gaps)
+              ? cs.evidence_gaps
+              : [];
+            const warnings = Array.isArray(verdict.quality_warnings)
+              ? verdict.quality_warnings
+              : [];
+
+            return (
+              <div className="pipeline-orch-block">
+                <div className="pipeline-orch-block-head">
+                  <h4>Context Summary</h4>
+                  {verdict.status && (
+                    <WorkflowStatusBadge status={verdict.status} />
+                  )}
+                </div>
+
+                <div className="pipeline-orch-meta-grid">
+                  <div className="pipeline-orch-meta-card">
+                    <span>Affected Service</span>
+                    <strong>{ctx.affected_service || "—"}</strong>
+                  </div>
+                  <div className="pipeline-orch-meta-card">
+                    <span>Reported Window</span>
+                    <strong>{ctx.reported_window || "—"}</strong>
+                  </div>
+                  <div className="pipeline-orch-meta-card">
+                    <span>Sources Available</span>
+                    <strong>
+                      {overview.total_sources_available ?? availableEvidence.length}
+                    </strong>
+                  </div>
+                  <div className="pipeline-orch-meta-card">
+                    <span>Can Dispatch Workers</span>
+                    <strong>
+                      {typeof verdict.can_dispatch_workers === "boolean"
+                        ? verdict.can_dispatch_workers
+                          ? "Yes"
+                          : "No"
+                        : "—"}
+                    </strong>
+                  </div>
+                  <div className="pipeline-orch-meta-card">
+                    <span>Max Concurrent Hypotheses</span>
+                    <strong>{constraints.max_concurrent_hypotheses ?? "—"}</strong>
+                  </div>
+                  <div className="pipeline-orch-meta-card">
+                    <span>Token Budget</span>
+                    <strong>{constraints.token_budget ?? "—"}</strong>
+                  </div>
+                </div>
+
+                {ctx.clock_skew_notes && (
+                  <p className="pipeline-orch-note">
+                    <strong>Clock Skew Notes:</strong> {ctx.clock_skew_notes}
+                  </p>
+                )}
+
+                {(Array.isArray(overview.services_covered) &&
+                  overview.services_covered.length > 0) && (
+                  <div className="pipeline-orch-tags">
+                    <span className="pipeline-orch-tags-label">Services Covered:</span>
+                    {overview.services_covered.map((svc, idx) => (
+                      <span key={`${svc}-${idx}`} className="pipeline-orch-tag">
+                        {svc}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {(Array.isArray(overview.telemetry_types) &&
+                  overview.telemetry_types.length > 0) && (
+                  <div className="pipeline-orch-tags">
+                    <span className="pipeline-orch-tags-label">Telemetry Types:</span>
+                    {overview.telemetry_types.map((tt, idx) => (
+                      <span key={`${tt}-${idx}`} className="pipeline-orch-tag">
+                        {tt}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {warnings.length > 0 && (
+                  <div className="pipeline-orch-list-box pipeline-orch-list-box--warn">
+                    <h5>Quality Warnings ({warnings.length})</h5>
+                    <ul>
+                      {warnings.map((w, idx) => (
+                        <li key={idx}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {observations.length > 0 && (
+                  <div className="pipeline-orch-list-box">
+                    <h5>Key Observations ({observations.length})</h5>
+                    <ul>
+                      {observations.map((obs, idx) => (
+                        <li key={`${obs.evidence_id || "obs"}-${idx}`}>
+                          <span className="font-mono">{obs.timestamp}</span> —{" "}
+                          {obs.observation}{" "}
+                          {obs.evidence_id && (
+                            <span className="font-mono pipeline-orch-evid">
+                              [{obs.evidence_id}]
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {availableEvidence.length > 0 && (
+                  <div className="pipeline-orch-list-box">
+                    <h5>Available Evidence ({availableEvidence.length})</h5>
+                    <div className="pipeline-report-grid">
+                      {availableEvidence.map((ev, idx) => (
+                        <article
+                          key={`${ev.evidence_id || "ev"}-${idx}`}
+                          className="pipeline-report-card"
+                        >
+                          <div className="pipeline-report-card-top">
+                            <strong>{ev.evidence_id}</strong>
+                            <span>
+                              {[ev.type, ev.service].filter(Boolean).join(" · ")}
+                            </span>
+                          </div>
+                          <p>{ev.source_name}</p>
+                          {ev.summary && <small>{ev.summary}</small>}
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {gaps.length > 0 && (
+                  <div className="pipeline-orch-list-box">
+                    <h5>Evidence Gaps ({gaps.length})</h5>
+                    <ul>
+                      {gaps.map((gap, idx) => (
+                        <li key={idx}>{gap}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {orchestrationData?.orchestrator_plan && (() => {
+            const plan = orchestrationData.orchestrator_plan;
+            const strategy = plan.investigation_strategy || {};
+            const questions = Array.isArray(strategy.key_investigation_questions)
+              ? strategy.key_investigation_questions
+              : [];
+            const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
+
+            return (
+              <div className="pipeline-orch-block">
+                <div className="pipeline-orch-block-head">
+                  <h4>
+                    Orchestrator Plan{" "}
+                    {plan.plan_id && (
+                      <span className="font-mono pipeline-orch-plan-id">
+                        ({plan.plan_id})
+                      </span>
+                    )}
+                  </h4>
+                  {plan.plan_status && (
+                    <WorkflowStatusBadge status={plan.plan_status} />
+                  )}
+                </div>
+
+                {strategy.overview && (
+                  <div className="pipeline-report-summary">
+                    <h5>Investigation Strategy</h5>
+                    <p>{strategy.overview}</p>
+                  </div>
+                )}
+
+                {questions.length > 0 && (
+                  <div className="pipeline-orch-list-box">
+                    <h5>Key Investigation Questions ({questions.length})</h5>
+                    <ul>
+                      {questions.map((q, idx) => (
+                        <li key={idx}>{q}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {tasks.length > 0 && (
+                  <div className="pipeline-orch-list-box">
+                    <h5>Assigned Tasks ({tasks.length})</h5>
+                    <div className="pipeline-findings-grid">
+                      {tasks.map((item, idx) => {
+                        const role = item.agent_role || {};
+                        const taskDef = item.task || {};
+                        const scope = item.investigation_scope || {};
+                        const expected = item.expected_output || {};
+                        const instructions = Array.isArray(taskDef.instructions)
+                          ? taskDef.instructions
+                          : [];
+
+                        return (
+                          <article
+                            key={item.task_id || idx}
+                            className="pipeline-finding-card"
+                          >
+                            <div className="pipeline-finding-top">
+                              <div>
+                                <span className="pipeline-finding-task">
+                                  {item.task_id}
+                                </span>
+                                {role.role_name && (
+                                  <span className="pipeline-finding-role">
+                                    {role.role_name}
+                                  </span>
+                                )}
+                              </div>
+                              <WorkflowStatusBadge
+                                status={item.status || "PENDING"}
+                              />
+                            </div>
+
+                            {role.role_description && (
+                              <small className="pipeline-orch-role-desc">
+                                {role.role_description}
+                              </small>
+                            )}
+
+                            {taskDef.title && (
+                              <h5 className="pipeline-orch-task-title">
+                                {taskDef.title}
+                              </h5>
+                            )}
+
+                            {taskDef.objective && (
+                              <p className="pipeline-finding-hypothesis">
+                                {taskDef.objective}
+                              </p>
+                            )}
+
+                            {taskDef.investigation_question && (
+                              <p className="pipeline-orch-question">
+                                <strong>Question:</strong>{" "}
+                                {taskDef.investigation_question}
+                              </p>
+                            )}
+
+                            {instructions.length > 0 && (
+                              <ul className="pipeline-orch-instructions">
+                                {instructions.map((step, sIdx) => (
+                                  <li key={sIdx}>{step}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            <div className="pipeline-evidence-stats">
+                              {scope.time_window && (
+                                <span>Window: {scope.time_window}</span>
+                              )}
+                              {Array.isArray(scope.services) &&
+                                scope.services.length > 0 && (
+                                  <span>
+                                    Services: {scope.services.join(", ")}
+                                  </span>
+                                )}
+                              {Array.isArray(scope.telemetry_types) &&
+                                scope.telemetry_types.length > 0 && (
+                                  <span>
+                                    Types: {scope.telemetry_types.join(", ")}
+                                  </span>
+                                )}
+                              {Array.isArray(scope.focus_areas) &&
+                                scope.focus_areas.length > 0 && (
+                                  <span>
+                                    Focus: {scope.focus_areas.join(", ")}
+                                  </span>
+                                )}
+                              {Array.isArray(expected.required_sections) &&
+                                expected.required_sections.length > 0 && (
+                                  <span>
+                                    Output:{" "}
+                                    {expected.required_sections.join(", ")}
+                                  </span>
+                                )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -1225,30 +1800,32 @@ export default function PipelineTab({
 
       {/* UPCOMING STAGES */}
 
-      <section className="pipeline-section pipeline-upcoming-section">
-        <div className="pipeline-section-header">
-          <div className="pipeline-section-heading">
-            <div className="pipeline-section-icon">
-              <Clock3 size={19} />
-            </div>
+      {PLANNED_STAGES.length > 0 && (
+        <section className="pipeline-section pipeline-upcoming-section">
+          <div className="pipeline-section-header">
+            <div className="pipeline-section-heading">
+              <div className="pipeline-section-icon">
+                <Clock3 size={19} />
+              </div>
 
-            <div>
-              <h3>Upcoming Stages</h3>
-              <p>Planned workflow capabilities</p>
+              <div>
+                <h3>Upcoming Stages</h3>
+                <p>Planned workflow capabilities</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="pipeline-upcoming-list">
-          {PLANNED_STAGES.map((stage) => (
-            <div key={stage} className="pipeline-upcoming-card">
-              <Circle size={17} />
-              <span>{stage}</span>
-              <WorkflowStatusBadge status="Not yet implemented" />
-            </div>
-          ))}
-        </div>
-      </section>
+          <div className="pipeline-upcoming-list">
+            {PLANNED_STAGES.map((stage) => (
+              <div key={stage} className="pipeline-upcoming-card">
+                <Circle size={17} />
+                <span>{stage}</span>
+                <WorkflowStatusBadge status="Not yet implemented" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
