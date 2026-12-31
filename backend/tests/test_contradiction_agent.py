@@ -64,6 +64,7 @@ def _mock_env(monkeypatch, **vars_map):
     monkeypatch.setattr(nodes, "reload_env_if_changed", lambda: None)
     for key in (
         "CONTRADICTION_GROQ_API_KEY",
+        "CONTRADICTION_GROQ_API_KEY2",
         "CONTRADICTION_GROQ_MODEL",
         "GROQ_API_KEY",
         "GROQ_MODEL",

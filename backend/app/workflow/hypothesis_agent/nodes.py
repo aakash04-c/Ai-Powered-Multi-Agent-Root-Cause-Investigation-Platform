@@ -487,19 +487,36 @@ def hypothesis_generator(state: HypothesisAgentState) -> Dict[str, Any]:
         or None
     )
 
-    prompt = build_hypothesis_prompt(
-        task=task,
-        incident_context=incident_context,
-        retrieved_chunks=retrieved_chunks,
-        retrieved_evidence_ids=retrieved_evidence_ids,
-        task_id=task_id,
-    )
-
     system_prompt = (
         "You are an expert SRE performing evidence-based root cause analysis. "
         "Return valid JSON only. Copy task_id exactly from EXPECTED TASK ID. "
         "Never substitute incident_id for task_id."
     )
+
+    token_budget = 6500
+    budget_tiers = (
+        (None, None),
+        (10, 700),
+        (8, 550),
+        (6, 400),
+        (4, 300),
+    )
+
+    prompt = ""
+    for max_chunks, max_chars in budget_tiers:
+        candidate = build_hypothesis_prompt(
+            task=task,
+            incident_context=incident_context,
+            retrieved_chunks=retrieved_chunks,
+            retrieved_evidence_ids=retrieved_evidence_ids,
+            task_id=task_id,
+            max_chunks=max_chunks,
+            max_chunk_chars=max_chars,
+        )
+        prompt = candidate
+        est_tokens = (len(system_prompt) + len(candidate) + 6) // 4
+        if est_tokens <= token_budget:
+            break
 
     candidate_keys = _resolve_hypothesis_api_keys(task_id)
     response_data = None

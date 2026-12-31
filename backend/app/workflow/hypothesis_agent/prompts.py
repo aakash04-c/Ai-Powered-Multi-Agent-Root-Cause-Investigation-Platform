@@ -1,19 +1,37 @@
 import json
+from typing import Optional
 
 
-def _format_chunks_compact(retrieved_chunks):
-    """Strip redundant UUID/metadata boilerplate while preserving 100% of evidence content."""
+def _format_chunks_compact(
+    retrieved_chunks,
+    *,
+    max_chunks: Optional[int] = None,
+    max_chunk_chars: Optional[int] = None,
+):
+    """Strip redundant UUID/metadata boilerplate while optionally bounding size."""
+    chunks = list(retrieved_chunks or [])
+    if max_chunks is not None and max_chunks > 0:
+        chunks = chunks[:max_chunks]
+
     compact = []
-    for chunk in retrieved_chunks or []:
+    for chunk in chunks:
         if not isinstance(chunk, dict):
             continue
+        content = chunk.get("content")
+        if (
+            max_chunk_chars is not None
+            and max_chunk_chars > 0
+            and isinstance(content, str)
+            and len(content) > max_chunk_chars
+        ):
+            content = content[: max(0, max_chunk_chars - 3)].rstrip() + "..."
         compact.append(
             {
                 "evidence_ids": chunk.get("source_evidence_ids") or [],
                 "type": chunk.get("representation_type") or chunk.get("evidence_type"),
                 "service": chunk.get("service"),
                 "time_range": chunk.get("time_range"),
-                "content": chunk.get("content"),
+                "content": content,
             }
         )
     return json.dumps(compact, separators=(",", ":"))
@@ -24,9 +42,16 @@ def build_hypothesis_prompt(
     incident_context,
     retrieved_chunks,
     retrieved_evidence_ids,
-    task_id
+    task_id,
+    *,
+    max_chunks: Optional[int] = None,
+    max_chunk_chars: Optional[int] = None,
 ):
-    compact_chunks = _format_chunks_compact(retrieved_chunks)
+    compact_chunks = _format_chunks_compact(
+        retrieved_chunks,
+        max_chunks=max_chunks,
+        max_chunk_chars=max_chunk_chars,
+    )
     prompt = f"""
 You are an expert Site Reliability Engineer (SRE)
 specializing in root cause analysis.

@@ -337,9 +337,7 @@ def findings_aggregator(
 
 
 
-DEFAULT_CONTRADICTION_TOKEN_BUDGET = int(
-    os.getenv("CONTRADICTION_TOKEN_BUDGET", "6000")
-)
+DEFAULT_CONTRADICTION_TOKEN_BUDGET = 6000
 
 
 def estimate_tokens(text: str) -> int:
