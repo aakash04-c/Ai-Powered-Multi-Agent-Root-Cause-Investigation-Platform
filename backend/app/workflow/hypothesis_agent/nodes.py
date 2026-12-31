@@ -493,13 +493,13 @@ def hypothesis_generator(state: HypothesisAgentState) -> Dict[str, Any]:
         "Never substitute incident_id for task_id."
     )
 
-    token_budget = 6500
+    token_budget = 5500
     budget_tiers = (
         (None, None),
-        (10, 700),
-        (8, 550),
-        (6, 400),
+        (8, 600),
+        (6, 450),
         (4, 300),
+        (3, 220),
     )
 
     prompt = ""
@@ -514,7 +514,8 @@ def hypothesis_generator(state: HypothesisAgentState) -> Dict[str, Any]:
             max_chunk_chars=max_chars,
         )
         prompt = candidate
-        est_tokens = (len(system_prompt) + len(candidate) + 6) // 4
+        # JSON + UUIDs tokenize denser (~2.5-3 chars/token) than plain English prose.
+        est_tokens = (len(system_prompt) + len(candidate) + 2) // 3
         if est_tokens <= token_budget:
             break
 
