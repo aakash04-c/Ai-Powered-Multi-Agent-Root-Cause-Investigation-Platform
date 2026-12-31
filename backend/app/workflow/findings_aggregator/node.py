@@ -2,6 +2,9 @@
 import json
 import logging
 import os
+import re
+
+
 
 from app.services.groq_client import (
     clean_api_key,
@@ -293,6 +296,11 @@ def findings_aggregator(
         report_data["total_tasks"] = len(findings) + failed_count
 
         # 6. Store the consolidated report in PostgreSQL.
+        report_data["contradiction_payload"] = build_compact_contradiction_payload(
+
+         report_data.get("consolidated_hypotheses", [])
+                )
+
 
         save_report(
             incident_id,
@@ -326,3 +334,128 @@ def findings_aggregator(
                 format_rate_limit_notice("Findings Aggregator", err_str)
             ]
         return out
+
+
+
+DEFAULT_CONTRADICTION_TOKEN_BUDGET = int(
+    os.getenv("CONTRADICTION_TOKEN_BUDGET", "6000")
+)
+
+
+def estimate_tokens(text: str) -> int:
+    """Conservative token estimate (~4 chars/token) for pre-call budget checks."""
+    return (len(text or "") + 3) // 4
+
+
+def _shorten_sentences(text: str, max_sentences: int = 2, max_chars: int = 220) -> str:
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned or max_chars <= 0 or max_sentences <= 0:
+        return ""
+    parts = re.split(r"(?<=[.!?])\s+", cleaned)
+    shortened = " ".join(parts[:max_sentences]).strip()
+    if len(shortened) > max_chars:
+        shortened = shortened[: max(0, max_chars - 3)].rstrip() + "..."
+    return shortened
+
+
+def _shorten_words(text: str, max_words: int = 80) -> str:
+    words = str(text or "").split()
+    if len(words) <= max_words:
+        return " ".join(words)
+    return " ".join(words[:max_words]).rstrip(".,;:") + "..."
+
+
+def build_compact_contradiction_payload(
+    hypotheses: list,
+    *,
+    max_supporting: int = 3,
+    max_contradicting: int = 2,
+    max_claim_words: int = 80,
+    max_reasoning_sentences: int = 2,
+    excerpt_max_chars: int = 220,
+    include_reasoning: bool = True,
+) -> dict:
+    """Build compact deduplicated {hypotheses, evidence} payload WITHOUT dropping any hypothesis."""
+    compact_hyps = []
+    evidence_map = {}
+    stance_map = {}
+
+    for hyp in hypotheses or []:
+        if not isinstance(hyp, dict):
+            continue
+        hid = str(hyp.get("hypothesis_id") or "").strip()
+        if not hid:
+            continue
+
+        claim = _shorten_words(hyp.get("hypothesis") or "", max_words=max_claim_words)
+        reasoning = (
+            _shorten_sentences(
+                hyp.get("reasoning") or "",
+                max_sentences=max_reasoning_sentences,
+                max_chars=260,
+            )
+            if include_reasoning
+            else ""
+        )
+
+        linked_ids = []
+        for field, stance_key, limit in (
+            ("supporting_evidence", "supports", max_supporting),
+            ("contradicting_evidence", "contradicts", max_contradicting),
+        ):
+            for item in (hyp.get(field) or [])[:limit]:
+                if isinstance(item, dict):
+                    eid = str(item.get("evidence_id") or item.get("chunk_id") or "").strip()
+                    raw_excerpt = item.get("content") or item.get("excerpt") or ""
+                else:
+                    eid = str(item or "").strip()
+                    raw_excerpt = ""
+
+                if not eid:
+                    continue
+                if eid not in linked_ids:
+                    linked_ids.append(eid)
+
+                st = stance_map.setdefault(eid, {"supports": [], "contradicts": []})
+                if hid not in st[stance_key]:
+                    st[stance_key].append(hid)
+
+                if eid not in evidence_map:
+                    ev_entry = {"stance": ""}
+                    if excerpt_max_chars > 0:
+                        short_ex = _shorten_sentences(
+                            raw_excerpt, max_sentences=2, max_chars=excerpt_max_chars
+                        )
+                        if short_ex:
+                            ev_entry["excerpt"] = short_ex
+                    evidence_map[eid] = ev_entry
+                elif excerpt_max_chars > 0 and "excerpt" not in evidence_map[eid] and raw_excerpt:
+                    short_ex = _shorten_sentences(
+                        raw_excerpt, max_sentences=2, max_chars=excerpt_max_chars
+                    )
+                    if short_ex:
+                        evidence_map[eid]["excerpt"] = short_ex
+
+        hyp_obj = {
+            "id": hid,
+            "statement": claim,
+            "evidence_ids": linked_ids,
+        }
+        if include_reasoning and reasoning:
+            hyp_obj["reasoning"] = reasoning
+        compact_hyps.append(hyp_obj)
+
+    for eid, entry in evidence_map.items():
+        parts = []
+        s_ids = stance_map[eid]["supports"]
+        c_ids = stance_map[eid]["contradicts"]
+        if s_ids:
+            parts.append(f"supports {' and '.join(s_ids)}")
+        if c_ids:
+            parts.append(f"contradicts {' and '.join(c_ids)}")
+        entry["stance"] = "; ".join(parts)
+
+    return {
+        "hypotheses": compact_hyps,
+        "evidence": evidence_map,
+    }

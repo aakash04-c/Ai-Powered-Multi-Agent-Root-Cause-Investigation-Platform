@@ -44,6 +44,20 @@ from .scoring import (
 )
 from .state import ContradictionAgentState
 
+from app.workflow.findings_aggregator.node import (
+    DEFAULT_CONTRADICTION_TOKEN_BUDGET,
+    estimate_tokens,
+)
+
+# (max_supporting, max_contradicting, excerpt_chars, include_reasoning, max_claim_words, max_chunks_per_hyp, chunk_max_chars)
+_CONTRADICTION_BUDGET_TIERS = (
+    (3, 2, 220, True,  80, 4, 200),
+    (3, 2, 140, True,  70, 3, 150),
+    (2, 1, 100, False, 65, 2, 120),
+    (1, 1, 60,  False, 60, 1, 80),
+    (1, 0, 0,   False, 55, 1, 0),
+)
+
 logger = logging.getLogger(__name__)
 
 STATUS_COMPLETED = "COMPLETED"
@@ -283,11 +297,38 @@ def generate_test_questions(state: ContradictionAgentState) -> Dict[str, Any]:
             hypotheses=hypotheses,
         )
 
-    user_prompt = build_test_questions_prompt(
-        incident_id=incident_id,
-        hypotheses=hypotheses,
-        incident_window=state.get("incident_window"),
-    )
+
+    user_prompt = None
+    est_tokens = 0
+    for max_sup, max_con, ex_chars, inc_reas, claim_words, _, _ in _CONTRADICTION_BUDGET_TIERS:
+        candidate_prompt = build_test_questions_prompt(
+            incident_id=incident_id,
+            hypotheses=hypotheses,
+            incident_window=state.get("incident_window"),
+            max_supporting=max_sup,
+            max_contradicting=max_con,
+            excerpt_max_chars=ex_chars,
+            include_reasoning=inc_reas,
+            max_claim_words=claim_words,
+        )
+        est_tokens = estimate_tokens(TEST_QUESTIONS_SYSTEM_PROMPT) + estimate_tokens(candidate_prompt)
+        if est_tokens <= DEFAULT_CONTRADICTION_TOKEN_BUDGET:
+            user_prompt = candidate_prompt
+            logger.info(
+                "generate_test_questions compact prompt fits budget: ~%d / %d tokens (%d hypotheses)",
+                est_tokens, DEFAULT_CONTRADICTION_TOKEN_BUDGET, len(hypotheses),
+            )
+            break
+    if user_prompt is None:
+        return _fail(
+            errors,
+            warnings,
+            f"generate_test_questions: Compact prompt (~{est_tokens} tokens) exceeds budget "
+            f"({DEFAULT_CONTRADICTION_TOKEN_BUDGET}) even after trimming; aggregated findings preserved.",
+        )
+
+    
+   
     response_data = _call_contradiction_llm(
         fn_name="generate_test_questions",
         stage_label="Contradiction Agent - generate_test_questions",
@@ -652,14 +693,41 @@ def evaluate_hypotheses(state: ContradictionAgentState) -> Dict[str, Any]:
     if not all(expected_ids) or len(expected_ids) != len(hypotheses):
         return _fail(errors, warnings, "evaluate_hypotheses: Hypotheses contain missing hypothesis_id values.")
 
-    prompt = build_evaluation_prompt(
-        incident_id=incident_id,
-        hypotheses=hypotheses,
-        test_questions=state.get("test_questions") or [],
-        retrieved_chunks=state.get("retrieved_chunks") or {},
-        validation_results=state.get("validation_results") or {},
-        incident_window=state.get("incident_window"),
-    )
+    
+    prompt = None
+    est_tokens = 0
+    for max_sup, max_con, ex_chars, inc_reas, claim_words, max_ch, ch_chars in _CONTRADICTION_BUDGET_TIERS:
+        candidate_prompt = build_evaluation_prompt(
+            incident_id=incident_id,
+            hypotheses=hypotheses,
+            test_questions=state.get("test_questions") or [],
+            retrieved_chunks=state.get("retrieved_chunks") or {},
+            validation_results=state.get("validation_results") or {},
+            incident_window=state.get("incident_window"),
+            max_supporting=max_sup,
+            max_contradicting=max_con,
+            excerpt_max_chars=ex_chars,
+            include_reasoning=inc_reas,
+            max_claim_words=claim_words,
+            max_chunks_per_hyp=max_ch,
+            chunk_max_chars=ch_chars,
+        )
+        est_tokens = estimate_tokens(EVALUATION_SYSTEM_PROMPT) + estimate_tokens(candidate_prompt)
+        if est_tokens <= DEFAULT_CONTRADICTION_TOKEN_BUDGET:
+            prompt = candidate_prompt
+            logger.info(
+                "evaluate_hypotheses compact prompt fits budget: ~%d / %d tokens (%d hypotheses)",
+                est_tokens, DEFAULT_CONTRADICTION_TOKEN_BUDGET, len(hypotheses),
+            )
+            break
+    if prompt is None:
+        return _fail(
+            errors,
+            warnings,
+            f"evaluate_hypotheses: Compact prompt (~{est_tokens} tokens) exceeds budget "
+            f"({DEFAULT_CONTRADICTION_TOKEN_BUDGET}) even after trimming; aggregated findings preserved.",
+        )
+    
     raw_response = _call_contradiction_llm(
         fn_name="evaluate_hypotheses",
         stage_label="Contradiction Agent - evaluate_hypotheses",
