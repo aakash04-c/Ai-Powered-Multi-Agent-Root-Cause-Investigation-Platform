@@ -128,18 +128,101 @@ function ScoreBreakdownPanel({ breakdown }) {
   );
 }
 
+function getEvidenceTypeLabel(rawType) {
+  const t = String(rawType || "").toLowerCase();
+  if (t.includes("git") || t.includes("pr")) return "Code Change (PR)";
+  if (t.includes("slack")) return "Team Chat (Slack)";
+  if (t.includes("jira") || t.includes("ticket")) return "Issue Ticket";
+  if (t.includes("metric")) return "System Metric";
+  if (t.includes("log")) return "Application Log";
+  return rawType ? String(rawType).replace(/_/g, " ") : "Evidence Record";
+}
+
+function formatEvidenceHuman(ev) {
+  if (!ev || typeof ev === "string") {
+    return { headline: String(ev || ""), detail: "" };
+  }
+  const p = ev.payload && typeof ev.payload === "object" ? ev.payload : {};
+  const t = String(ev.evidence_type || ev.representation_type || "").toLowerCase();
+
+  if (t.includes("git") || t.includes("pr")) {
+    const num = p.pr_number || p.number || p.id;
+    const title = p.title || ev.content || "";
+    const author = p.author || p.user || p.merged_by;
+    const prefix = num ? `PR #${num}` : "Pull Request";
+    return {
+      headline: title ? `${prefix}: ${title}` : prefix,
+      detail: [
+        author ? `Merged/authored by ${author}` : null,
+        p.description && p.description !== title ? p.description : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+
+  if (t.includes("slack")) {
+    const channel = p.channel ? `#${String(p.channel).replace(/^#/, "")}` : "Slack";
+    const user = p.user || p.author || p.username;
+    const msg = p.text || p.message || ev.content || "";
+    return {
+      headline: user ? `${channel} · ${user}` : channel,
+      detail: msg,
+    };
+  }
+
+  if (t.includes("jira") || t.includes("ticket")) {
+    const key = p.key || p.ticket_id || p.id;
+    const title = p.summary || p.title || ev.content || "";
+    const meta = [p.status, p.priority ? `Priority: ${p.priority}` : null]
+      .filter(Boolean)
+      .join(" · ");
+    return {
+      headline: key ? `${key}: ${title}` : title || "Incident Ticket",
+      detail: meta || (p.description && p.description !== title ? p.description : ""),
+    };
+  }
+
+  if (t.includes("metric")) {
+    const name = p.metric || p.metric_name || p.name;
+    const val = p.value !== undefined ? p.value : p.val;
+    const svc = ev.service || p.service;
+    if (name && val !== undefined) {
+      return {
+        headline: `${svc ? `${svc} · ` : ""}${name} = ${val}${p.unit ? ` ${p.unit}` : ""}`,
+        detail: ev.content && !String(ev.content).includes(String(name)) ? ev.content : "",
+      };
+    }
+  }
+
+  if (t.includes("log")) {
+    const level = p.level || p.severity;
+    const svc = ev.service || p.service;
+    const msg = p.message || p.msg || ev.content || "";
+    return {
+      headline: [level ? String(level).toUpperCase() : "LOG", svc].filter(Boolean).join(" · "),
+      detail: msg,
+    };
+  }
+
+  return {
+    headline: getEvidenceTypeLabel(ev.evidence_type || ev.representation_type),
+    detail: ev.content || formatEvidenceFallback(p) || "",
+  };
+}
+
 function EventTimelinePanel({ supporting, contradicting, incident }) {
   const events = [];
+  const startMs = incident?.started_at ? new Date(incident.started_at).getTime() : null;
 
   if (incident?.started_at) {
     events.push({
       id: "incident-start",
       time: incident.started_at,
       kind: "incident",
-      label: "Incident Started",
-      detail: incident.affected_service
-        ? `Service: ${incident.affected_service}`
-        : incident.title,
+      stage: "Incident Started",
+      source: incident.affected_service || "Service Impact",
+      detail: incident.title || "Production failure began",
     });
   }
 
@@ -148,8 +231,9 @@ function EventTimelinePanel({ supporting, contradicting, incident }) {
       id: "incident-end",
       time: incident.ended_at,
       kind: "incident",
-      label: "Incident Ended",
-      detail: "Resolution window closed",
+      stage: "Incident Resolved / Ended",
+      source: "Recovery",
+      detail: "Impact window ended",
     });
   }
 
@@ -157,12 +241,21 @@ function EventTimelinePanel({ supporting, contradicting, incident }) {
     if (!Array.isArray(list)) return;
     for (const ev of list) {
       if (!ev || typeof ev !== "object" || !ev.event_time) continue;
+      const evMs = new Date(ev.event_time).getTime();
+      const human = formatEvidenceHuman(ev);
+      let stage = kind === "contradicting" ? "Counter-Signal" : "Supporting Signal";
+      if (startMs && !Number.isNaN(evMs)) {
+        if (evMs < startMs) stage = "Before Incident (Potential Trigger)";
+        else if (evMs === startMs) stage = "At Incident Start";
+        else stage = "During Incident";
+      }
       events.push({
         id: ev.evidence_id || ev.chunk_id || `${kind}-${events.length}`,
         time: ev.event_time,
         kind,
-        label: [ev.source_name, ev.evidence_type].filter(Boolean).join(" · ") || "Evidence",
-        detail: ev.content || "",
+        stage,
+        source: getEvidenceTypeLabel(ev.evidence_type || ev.representation_type),
+        detail: [human.headline, human.detail].filter(Boolean).join(" — "),
       });
     }
   };
@@ -176,11 +269,14 @@ function EventTimelinePanel({ supporting, contradicting, incident }) {
 
   return (
     <div className="bg-bg border border-border rounded-[6px] p-3 space-y-2">
-      <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
-        <Clock size={13} className="text-accent" />
-        <span>Chronological Event Timeline ({events.length})</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+          <Clock size={13} className="text-accent" />
+          <span>How It Happened (Step-by-Step Timeline)</span>
+        </div>
+        <span className="text-[11px] text-muted">{events.length} events</span>
       </div>
-      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
         {events.map((ev, idx) => {
           const dotClass =
             ev.kind === "incident"
@@ -205,11 +301,16 @@ function EventTimelinePanel({ supporting, contradicting, incident }) {
               />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${tagClass}`}
-                  >
-                    {ev.label}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${tagClass}`}
+                    >
+                      {ev.stage}
+                    </span>
+                    <span className="text-[11px] font-medium text-muted">
+                      {ev.source}
+                    </span>
+                  </div>
                   <span className="font-mono text-[11px] text-muted">
                     {String(ev.time).replace("T", " ").slice(0, 19)} UTC
                   </span>
@@ -283,12 +384,13 @@ function EvidenceList({ title, items, tone = "supporting" }) {
             );
           }
           const evId = ev.evidence_id || ev.chunk_id || `EV-${idx + 1}`;
-          const metaParts = [
-            ev.source_name,
-            ev.representation_type || ev.evidence_type,
-            ev.service,
-            ev.event_time ? String(ev.event_time).replace("T", " ").slice(0, 19) : null,
-          ].filter(Boolean);
+          const human = formatEvidenceHuman(ev);
+          const typeLabel = getEvidenceTypeLabel(
+            ev.evidence_type || ev.representation_type
+          );
+          const timeStr = ev.event_time
+            ? `${String(ev.event_time).replace("T", " ").slice(0, 19)} UTC`
+            : null;
 
           return (
             <div
@@ -297,22 +399,31 @@ function EvidenceList({ title, items, tone = "supporting" }) {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-mono ${badgeClass}`}
-                  title={String(evId)}
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] border text-[11px] font-medium ${badgeClass}`}
                 >
-                  {String(evId).slice(0, 12)}
+                  {typeLabel}
                 </span>
-                {metaParts.length > 0 && (
+                {timeStr && (
                   <span className="text-[11px] font-mono text-muted">
-                    {metaParts.join(" · ")}
+                    {timeStr}
                   </span>
                 )}
               </div>
-              {ev.content && (
+              {human.headline && (
+                <div className="text-[12px] font-medium text-ink leading-snug break-words">
+                  {human.headline}
+                </div>
+              )}
+              {human.detail && (
                 <p className="text-[12px] text-text leading-snug break-words">
-                  {ev.content}
+                  {human.detail}
                 </p>
               )}
+              <div className="text-[10px] font-mono text-muted/80">
+                {[ev.source_name, `ref:${String(evId).slice(0, 8)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
             </div>
           );
         })}
@@ -370,6 +481,7 @@ export default function ReviewTab({
               source_name: ev.source_name,
               event_time: ev.event_time,
               service: ev.payload?.service || null,
+              payload: ev.payload || null,
               content: ev.excerpt || formatEvidenceFallback(ev.payload),
             };
           }
@@ -804,27 +916,14 @@ export default function ReviewTab({
 
               {isOpen && (
                 <div className="px-4 pb-4 pt-3 border-t border-border space-y-4">
-                  {item.evaluationSummary && (
-                    <div className="space-y-1">
-                      <div className="text-[12px] font-medium text-muted">
-                        Challenge Evaluation
-                      </div>
-                      <p className="text-[13px] text-text leading-relaxed">
-                        {item.evaluationSummary}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="space-y-1">
-                    <div className="text-[12px] font-medium text-muted">
-                      Reasoning & Timeline
+                  <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                    <div className="text-[12px] font-medium text-ink">
+                      Why This Happened (Plain Summary)
                     </div>
                     <p className="text-[13px] text-text leading-relaxed">
                       {item.reasoning}
                     </p>
                   </div>
-
-                  <ScoreBreakdownPanel breakdown={item.scoreBreakdown} />
 
                   <EventTimelinePanel
                     supporting={item.supporting}
@@ -832,84 +931,106 @@ export default function ReviewTab({
                     incident={incident}
                   />
 
-                  {((item.claimsVerified && item.claimsVerified.length > 0) ||
-                    (item.claimsContradicted &&
-                      item.claimsContradicted.length > 0) ||
-                    (item.contradictionsFound &&
-                      item.contradictionsFound.length > 0)) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {item.claimsVerified.length > 0 && (
-                        <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
-                          <div className="text-[12px] font-medium text-ink">
-                            Claims Verified ({item.claimsVerified.length})
-                          </div>
-                          <ul className="list-disc pl-4 space-y-1 text-[12px] text-text">
-                            {item.claimsVerified.map((c, cIdx) => (
-                              <li key={cIdx}>{c}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {(item.claimsContradicted.length > 0 ||
-                        item.contradictionsFound.length > 0) && (
-                        <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
-                          <div className="text-[12px] font-medium text-ink">
-                            Contradictions / Unverified Claims (
-                            {item.claimsContradicted.length +
-                              item.contradictionsFound.length}
-                            )
-                          </div>
-                          <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
-                            {[
-                              ...item.claimsContradicted,
-                              ...item.contradictionsFound,
-                            ].map((c, cIdx) => (
-                              <li key={cIdx}>{c}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {item.validationIssues && item.validationIssues.length > 0 && (
-                    <div className="bg-warning-bg border border-warning-border rounded-[6px] p-3 space-y-1">
-                      <div className="text-[12px] font-medium text-warning">
-                        Validation Notices ({item.validationIssues.length})
-                      </div>
-                      <ul className="list-disc pl-4 space-y-0.5 text-[12px] text-warning">
-                        {item.validationIssues.map((issue, vIdx) => (
-                          <li key={vIdx}>{issue}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <EvidenceList
-                      title="Supporting Evidence"
+                      title="Supporting Proof"
                       items={item.supporting}
                       tone="supporting"
                     />
                     <EvidenceList
-                      title="Contradicting Evidence"
+                      title="Contradicting Proof"
                       items={item.contradicting}
                       tone="contradicting"
                     />
                   </div>
 
-                  {Array.isArray(item.gaps) && item.gaps.length > 0 && (
-                    <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
-                      <div className="text-[12px] font-medium text-ink">
-                        Evidence Gaps ({item.gaps.length})
-                      </div>
-                      <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
-                        {item.gaps.map((gap, gIdx) => (
-                          <li key={gIdx}>{gap}</li>
-                        ))}
-                      </ul>
+                  <div className="border border-border rounded-[6px] overflow-hidden">
+                    <div className="w-full px-3 py-2 bg-bg flex items-center justify-between text-[12px] font-medium text-muted">
+                      <span>Technical Verification & Audit Details</span>
                     </div>
-                  )}
+
+                    <div className="p-3 space-y-3 border-t border-border bg-surface">
+                      {item.evaluationSummary && (
+                        <div className="space-y-1">
+                          <div className="text-[12px] font-medium text-muted">
+                            Challenge Evaluation
+                          </div>
+                          <p className="text-[13px] text-text leading-relaxed">
+                            {item.evaluationSummary}
+                          </p>
+                        </div>
+                      )}
+
+                      <ScoreBreakdownPanel breakdown={item.scoreBreakdown} />
+
+                      {((item.claimsVerified && item.claimsVerified.length > 0) ||
+                        (item.claimsContradicted &&
+                          item.claimsContradicted.length > 0) ||
+                        (item.contradictionsFound &&
+                          item.contradictionsFound.length > 0)) && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {item.claimsVerified.length > 0 && (
+                            <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                              <div className="text-[12px] font-medium text-ink">
+                                Claims Verified ({item.claimsVerified.length})
+                              </div>
+                              <ul className="list-disc pl-4 space-y-1 text-[12px] text-text">
+                                {item.claimsVerified.map((c, cIdx) => (
+                                  <li key={cIdx}>{c}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {(item.claimsContradicted.length > 0 ||
+                            item.contradictionsFound.length > 0) && (
+                            <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                              <div className="text-[12px] font-medium text-ink">
+                                Contradictions / Unverified Claims (
+                                {item.claimsContradicted.length +
+                                  item.contradictionsFound.length}
+                                )
+                              </div>
+                              <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
+                                {[
+                                  ...item.claimsContradicted,
+                                  ...item.contradictionsFound,
+                                ].map((c, cIdx) => (
+                                  <li key={cIdx}>{c}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {item.validationIssues &&
+                        item.validationIssues.length > 0 && (
+                          <div className="bg-warning-bg border border-warning-border rounded-[6px] p-3 space-y-1">
+                            <div className="text-[12px] font-medium text-warning">
+                              Validation Notices ({item.validationIssues.length})
+                            </div>
+                            <ul className="list-disc pl-4 space-y-0.5 text-[12px] text-warning">
+                              {item.validationIssues.map((issue, vIdx) => (
+                                <li key={vIdx}>{issue}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                      {Array.isArray(item.gaps) && item.gaps.length > 0 && (
+                        <div className="bg-bg border border-border rounded-[6px] p-3 space-y-1.5">
+                          <div className="text-[12px] font-medium text-ink">
+                            Evidence Gaps ({item.gaps.length})
+                          </div>
+                          <ul className="list-disc pl-4 space-y-1 text-[12px] text-muted">
+                            {item.gaps.map((gap, gIdx) => (
+                              <li key={gIdx}>{gap}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
                     <div className="text-[11px] font-mono text-muted">
