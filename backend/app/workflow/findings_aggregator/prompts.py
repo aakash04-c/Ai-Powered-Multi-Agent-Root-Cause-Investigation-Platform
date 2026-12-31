@@ -46,7 +46,7 @@ STRICT RULES:
 
 - Keep EVERY distinct hypothesis separately (e.g., H1, H2, H3). Merge ONLY genuinely duplicate root causes; never drop a hypothesis just to shorten output.
 - Keep each hypothesis statement to ~60-80 words, preserving cause, mechanism, and outcome.
-- Keep each hypothesis reasoning to at most 2 concise sentences.
+- Keep each hypothesis reasoning to 3-4 clear sentences explaining the causal chain, key timestamps, and supporting evidence.
 - Do not embed raw evidence payloads or unrelated metadata inside hypothesis text.
 - Preserve original evidence IDs and source task IDs accurately.   
   

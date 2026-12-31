@@ -225,7 +225,7 @@ For each hypothesis, produce:
 7. `contradicting_evidence_ids`: list of original evidence IDs (from `source_evidence_ids` or linked `evidence_ids`) that contradict or weaken the hypothesis.
 8. `strength_score`: float between 0.0 and 1.0 indicating explanatory & evidential support.
 9. `contradiction_score`: float between 0.0 and 1.0 (0.0 = no contradictions, 1.0 = strongly contradicted).
-10. `summary`: concise 1-3 sentence evaluation rationale (including whether it overlaps, contradicts, or is a downstream effect of another hypothesis).
+10. `summary`: clear 3-5 sentence evaluation rationale explaining what was verified, what counter-evidence or gaps were found, timeline validity, and whether it overlaps, contradicts, or is a downstream effect of another hypothesis.
 
 STRICT REQUIREMENTS:
 - Include EVERY hypothesis_id from EXPECTED HYPOTHESIS IDs exactly once.

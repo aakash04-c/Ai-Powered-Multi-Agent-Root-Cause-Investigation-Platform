@@ -110,10 +110,16 @@ def _clean_string_list(values: Any) -> List[str]:
     return [item.strip() for item in values if isinstance(item, str) and item.strip()]
 
 
-def _resolve_contradiction_groq_config() -> Tuple[str, Optional[str]]:
-    """Resolve dedicated `CONTRADICTION_GROQ_API_KEY` (no fallback to `GROQ_API_KEY`)."""
+def _resolve_contradiction_groq_config(
+    api_key_env_var: Optional[str] = None,
+) -> Tuple[str, Optional[str]]:
+    """Resolve dedicated contradiction key (with optional stage key, no fallback to `GROQ_API_KEY`)."""
     reload_env_if_changed()
-    api_key = clean_api_key(os.getenv("CONTRADICTION_GROQ_API_KEY", ""))
+    api_key = ""
+    if api_key_env_var:
+        api_key = clean_api_key(os.getenv(api_key_env_var, ""))
+    if not api_key:
+        api_key = clean_api_key(os.getenv("CONTRADICTION_GROQ_API_KEY", ""))
     model = (
         os.getenv("CONTRADICTION_GROQ_MODEL", "").strip()
         or os.getenv("GROQ_MODEL", "").strip()
@@ -130,9 +136,12 @@ def _call_contradiction_llm(
     user_prompt: str,
     errors: List[str],
     warnings: List[Any],
+    api_key_env_var: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Invoke Groq using the dedicated contradiction key and record rate-limit notices."""
-    api_key, model_override = _resolve_contradiction_groq_config()
+    api_key, model_override = _resolve_contradiction_groq_config(
+        api_key_env_var=api_key_env_var
+    )
     if not api_key:
         errors.append(
             f"{fn_name}: CONTRADICTION_GROQ_API_KEY is not configured "
@@ -735,6 +744,7 @@ def evaluate_hypotheses(state: ContradictionAgentState) -> Dict[str, Any]:
         user_prompt=prompt,
         errors=errors,
         warnings=warnings,
+        api_key_env_var="CONTRADICTION_GROQ_API_KEY2",
     )
     if raw_response is None:
         return _fail(errors, warnings)
