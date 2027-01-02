@@ -32,12 +32,12 @@ const Navbar = () => {
         setActiveMenu((prev) => (prev === menu ? null : menu));
     };
 
-    // Navigate to Dashboard
-    const handleLogin = () => {
-        setMobileOpen(false);
-        setActiveMenu(null);
-        navigate("/dashboard");
-    };
+    // Navigate to Login
+     const handleLogin = () => {
+    setMobileOpen(false);
+    setActiveMenu(null);
+    navigate("/login");
+};
 
     const menus = ["product", "solutions", "resources", "customers"];
 
