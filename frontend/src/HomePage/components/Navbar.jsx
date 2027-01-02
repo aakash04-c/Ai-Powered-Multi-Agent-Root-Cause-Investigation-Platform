@@ -44,7 +44,7 @@ const Navbar = () => {
     return (
         <nav
             onMouseLeave={() => setActiveMenu(null)}
-            className="relative z-50 w-full bg-[#FCE4EC] dark:bg-[#111827] transition-colors duration-300"
+            className="relative z-50 w-full bg-[#F8FAFA] dark:bg-[#111827] transition-colors duration-300"
         >
             <div className="relative w-full flex items-center justify-between px-4 sm:px-6 lg:px-6 xl:px-8 py-4 lg:py-5">
 

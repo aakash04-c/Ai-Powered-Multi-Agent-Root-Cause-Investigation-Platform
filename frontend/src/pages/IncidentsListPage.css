@@ -5,10 +5,10 @@
 ========================================= */
 
 .incidents-page {
-  --inc-blue: #9a365b;
-  --inc-dark: #732340;
-  --inc-light: #f0e2e7;
-  --inc-ink: #3d252e;
+  --inc-blue: #36969a;
+  --inc-dark: #236f73;
+  --inc-light: #e2f0ed;
+  --inc-ink: #253b3d;
   --inc-muted: #778786;
 
   display: flex;
@@ -57,25 +57,25 @@
   gap: 8px;
   min-height: 43px;
   padding: 0 17px;
-  border: 1px solid #732340;
+  border: 1px solid #236f73;
   border-radius: 12px;
-  background: linear-gradient(145deg, #a54568, #732340);
+  background: linear-gradient(145deg, #45a5a5, #236f73);
   color: white;
   font-size: 12px;
   font-weight: 750;
   text-decoration: none;
   box-shadow:
-    0 4px 0 #5b1931,
-    0 9px 18px rgba(115, 35, 64, .2) !important;
+    0 4px 0 #19585b,
+    0 9px 18px rgba(35,111,115,.2) !important;
   transition: .25s ease;
 }
 
 .incidents-primary-button:hover {
   transform: translateY(-3px);
-  background: linear-gradient(145deg, #b25678, #832849);
+  background: linear-gradient(145deg, #56b2af, #287f83);
   box-shadow:
-    0 6px 0 #5b1931,
-    0 13px 22px rgba(115, 35, 64, .24) !important;
+    0 6px 0 #19585b,
+    0 13px 22px rgba(35,111,115,.24) !important;
 }
 
 .incidents-primary-button:active {
@@ -92,10 +92,10 @@
   padding: 15px;
   border: 1px solid rgba(255,255,255,.95);
   border-radius: 18px;
-  background: linear-gradient(145deg,rgba(255,255,255,.96),rgba(245, 237, 240, .92));
+  background: linear-gradient(145deg,rgba(255,255,255,.96),rgba(239,245,237,.92));
   box-shadow:
-    0 4px 0 #e7dce0,
-    0 10px 22px rgba(88, 48, 63, .08),
+    0 4px 0 #e1e7dc,
+    0 10px 22px rgba(48,88,82,.08),
     inset 0 1px 0 #fff !important;
 }
 
@@ -119,7 +119,7 @@
   width: 100%;
   min-height: 42px;
   padding: 0 13px;
-  border: 1px solid #e8dce0;
+  border: 1px solid #dce8e1;
   border-radius: 11px;
   outline: none;
   background: rgba(255,255,255,.86);
@@ -139,7 +139,7 @@
 .incidents-search input:focus,
 .incidents-filter-select:focus {
   border-color: var(--inc-blue);
-  box-shadow: 0 0 0 3px rgba(154, 54, 91, .12) !important;
+  box-shadow: 0 0 0 3px rgba(54,150,154,.12) !important;
 }
 
 .incidents-filter-select {
@@ -162,7 +162,7 @@
 }
 
 .incidents-clear-button:hover {
-  border-color: #e8dce0;
+  border-color: #dce8e1;
   background: var(--inc-light);
 }
 
@@ -174,10 +174,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 15px;
-  border: 1px solid #e4ccd5;
+  border: 1px solid #cce4d6;
   border-radius: 12px;
-  background: #f8f0f3;
-  color: #73344b;
+  background: #f0f8f2;
+  color: #34734c;
   font-size: 12px;
 }
 
@@ -203,8 +203,8 @@
   border-radius: 19px;
   background: rgba(255,255,255,.88);
   box-shadow:
-    0 4px 0 #e6dce0,
-    0 12px 26px rgba(78, 43, 56, .08),
+    0 4px 0 #e2e6dc,
+    0 12px 26px rgba(43,78,73,.08),
     inset 0 1px 0 #fff !important;
   backdrop-filter: blur(12px);
 }
@@ -223,7 +223,7 @@
 }
 
 .incidents-table thead {
-  background: #f5edf0;
+  background: #edf5ef;
   color: #71827f;
   font-size: 10px;
   letter-spacing: .075em;
@@ -238,7 +238,7 @@
 
 .incidents-table td {
   padding: 16px 17px;
-  border-top: 1px solid #f0e9ec;
+  border-top: 1px solid #edf0e9;
   vertical-align: middle;
 }
 
@@ -248,7 +248,7 @@
 }
 
 .incidents-table tbody tr:hover {
-  background: #f8f0f3;
+  background: #f0f8f4;
 }
 
 .incidents-table-incident {
@@ -285,12 +285,12 @@
   width: 33px;
   height: 33px;
   place-items: center;
-  border: 1px solid #e9e1e4;
+  border: 1px solid #e6e9e1;
   border-radius: 10px;
   background: #fff;
   color: #899590;
   cursor: pointer;
-  box-shadow: 0 2px 0 #e8dfe2 !important;
+  box-shadow: 0 2px 0 #e5e8df !important;
   transition: .2s ease;
 }
 
@@ -311,8 +311,8 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 14px 17px;
-  border-top: 1px solid #eee7ea;
-  background: #f7f0f3;
+  border-top: 1px solid #e9eee7;
+  background: #f5f7f0;
   color: var(--inc-muted);
   font-size: 11px;
 }
@@ -330,14 +330,14 @@
   gap: 5px;
   min-height: 34px;
   padding: 0 11px;
-  border: 1px solid #e8dce0;
+  border: 1px solid #dce8e1;
   border-radius: 9px;
   background: #fff;
   color: var(--inc-dark);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 0 #e5dcdf !important;
+  box-shadow: 0 2px 0 #dce5dc !important;
   transition: .2s ease;
 }
 
@@ -359,7 +359,7 @@
   border: 1px solid rgba(255,255,255,.95);
   border-radius: 18px;
   background: rgba(255,255,255,.8);
-  box-shadow: 0 4px 0 #e6dce0,0 10px 22px rgba(78, 43, 56, .06) !important;
+  box-shadow: 0 4px 0 #e2e6dc,0 10px 22px rgba(43,78,73,.06) !important;
 }
 
 .incidents-empty-icon {
@@ -368,11 +368,11 @@
   height: 55px;
   margin: 0 auto;
   place-items: center;
-  border: 1px solid #e9d8de;
+  border: 1px solid #d8e9e4;
   border-radius: 17px;
-  background: linear-gradient(145deg,#fff,#f0e2e7);
+  background: linear-gradient(145deg,#fff,#e2f0ed);
   color: var(--inc-dark);
-  box-shadow: 0 4px 0 #e3d1d8 !important;
+  box-shadow: 0 4px 0 #d1e3dc !important;
 }
 
 .incidents-empty-title {
@@ -400,7 +400,7 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(63, 25, 39, .48);
+  background: rgba(25,63,61,.48);
   backdrop-filter: blur(6px);
 }
 
@@ -413,7 +413,7 @@
   background: #faf8f3;
   box-shadow:
     0 7px 0 #d8d1c6,
-    0 24px 65px rgba(55, 19, 32, .25),
+    0 24px 65px rgba(19,55,52,.25),
     inset 0 1px 0 #fff !important;
   animation: incidents-dialog-enter .22s ease-out;
 }
@@ -446,9 +446,9 @@
   margin-top: 15px;
   padding: 11px 12px;
   overflow-wrap: anywhere;
-  border: 1px solid #e8dce0;
+  border: 1px solid #dce8e1;
   border-radius: 10px;
-  background: #f5eff1;
+  background: #f0f5ef;
   color: var(--inc-muted);
   font-family: var(--rw-font-mono);
   font-size: 11px;
@@ -468,7 +468,7 @@
   gap: 7px;
   min-height: 38px;
   padding: 0 14px;
-  border: 1px solid #e5dcdf;
+  border: 1px solid #dce5dc;
   border-radius: 10px;
   background: #fff;
   color: var(--inc-ink);
@@ -479,7 +479,7 @@
 }
 
 .incidents-dialog-button:hover:not(:disabled) {
-  background: #f5edf0;
+  background: #edf5ef;
 }
 
 .incidents-dialog-button-danger {

@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  color: #4c2936;
+  color: #294b4c;
   animation: evidenceFadeIn 0.45s ease;
 }
 
@@ -28,12 +28,12 @@
   position: relative;
   overflow: hidden;
   padding: 25px;
-  border: 1px solid rgba(154, 54, 91, 0.18);
+  border: 1px solid rgba(54, 150, 154, 0.18);
   border-radius: 22px;
   background: linear-gradient(145deg, #fffefa, #f4f1e8);
   box-shadow:
-    0 4px 8px rgba(115, 35, 64, 0.04),
-    0 14px 30px rgba(115, 35, 64, 0.09),
+    0 4px 8px rgba(35, 111, 115, 0.04),
+    0 14px 30px rgba(35, 111, 115, 0.09),
     inset 0 1px 0 #ffffff;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
@@ -41,8 +41,8 @@
 .evidence-panel:hover {
   transform: translateY(-3px);
   box-shadow:
-    0 8px 15px rgba(115, 35, 64, 0.07),
-    0 20px 38px rgba(115, 35, 64, 0.13),
+    0 8px 15px rgba(35, 111, 115, 0.07),
+    0 20px 38px rgba(35, 111, 115, 0.13),
     inset 0 1px 0 #ffffff;
 }
 
@@ -58,14 +58,14 @@
 .evidence-panel-header h2,
 .evidence-panel-header h3 {
   margin: 0;
-  color: #732340;
+  color: #236f73;
   font-size: 19px;
   font-weight: 750;
 }
 
 .evidence-panel-header p {
   margin: 6px 0 0;
-  color: #948289;
+  color: #829494;
   font-size: 13px;
 }
 
@@ -73,8 +73,8 @@
 
 .evidence-upload-panel {
   background:
-    radial-gradient(circle at top right, rgba(154, 54, 91, 0.12), transparent 38%),
-    linear-gradient(145deg, #fffefa, #f3e9ed);
+    radial-gradient(circle at top right, rgba(54, 150, 154, 0.12), transparent 38%),
+    linear-gradient(145deg, #fffefa, #f1f3e9);
 }
 
 .evidence-dropzone {
@@ -84,34 +84,34 @@
   justify-content: center;
   min-height: 190px;
   padding: 30px;
-  border: 2px dashed rgba(154, 54, 91, 0.42);
+  border: 2px dashed rgba(54, 150, 154, 0.42);
   border-radius: 18px;
-  background: rgba(154, 54, 91, 0.045);
+  background: rgba(54, 150, 154, 0.045);
   text-align: center;
   transition: all 0.25s ease;
 }
 
 .evidence-dropzone:hover,
 .evidence-dropzone.drag-over {
-  border-color: #9a365b;
-  background: rgba(154, 54, 91, 0.11);
-  box-shadow: inset 0 0 25px rgba(154, 54, 91, 0.08);
+  border-color: #36969a;
+  background: rgba(54, 150, 154, 0.11);
+  box-shadow: inset 0 0 25px rgba(54, 150, 154, 0.08);
 }
 
 .evidence-dropzone svg {
-  color: #9a365b;
+  color: #36969a;
   margin-bottom: 12px;
 }
 
 .evidence-dropzone h3 {
   margin: 0 0 7px;
-  color: #732340;
+  color: #236f73;
   font-size: 16px;
 }
 
 .evidence-dropzone p {
   margin: 0;
-  color: #948289;
+  color: #829494;
   font-size: 13px;
 }
 
@@ -132,28 +132,28 @@
 }
 
 .evidence-primary-button {
-  border: 1px solid #832849;
+  border: 1px solid #287f83;
   border-radius: 11px;
   padding: 11px 18px;
-  background: linear-gradient(145deg, #9a365b, #832849);
+  background: linear-gradient(145deg, #36969a, #287f83);
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 5px 0 #6d1f3c, 0 9px 18px rgba(131, 40, 73, 0.2);
+  box-shadow: 0 5px 0 #1f696d, 0 9px 18px rgba(40, 127, 131, 0.2);
 }
 
 .evidence-primary-button:active {
   transform: translateY(3px);
-  box-shadow: 0 2px 0 #6d1f3c;
+  box-shadow: 0 2px 0 #1f696d;
 }
 
 .evidence-secondary-button {
-  border: 1px solid rgba(154, 54, 91, 0.28);
+  border: 1px solid rgba(54, 150, 154, 0.28);
   border-radius: 10px;
   padding: 9px 14px;
   background: #fffefa;
-  color: #832849;
+  color: #287f83;
   font-weight: 650;
-  box-shadow: 0 3px 8px rgba(115, 35, 64, 0.08);
+  box-shadow: 0 3px 8px rgba(35, 111, 115, 0.08);
 }
 
 .evidence-danger-button {
@@ -180,14 +180,14 @@
   justify-content: space-between;
   gap: 14px;
   padding: 13px 15px;
-  border: 1px solid #e8dde1;
+  border: 1px solid #e4e8dd;
   border-radius: 13px;
   background: #fffefa;
-  box-shadow: 0 4px 10px rgba(115, 35, 64, 0.06);
+  box-shadow: 0 4px 10px rgba(35, 111, 115, 0.06);
 }
 
 .evidence-pending-item span {
-  color: #654651;
+  color: #466465;
   font-size: 13px;
 }
 
@@ -205,19 +205,19 @@
   justify-content: space-between;
   gap: 16px;
   padding: 17px;
-  border: 1px solid rgba(154, 54, 91, 0.16);
+  border: 1px solid rgba(54, 150, 154, 0.16);
   border-radius: 16px;
   background: linear-gradient(135deg, #fffefa, #f6f5ed);
   box-shadow:
-    0 4px 8px rgba(115, 35, 64, 0.04),
-    0 8px 16px rgba(115, 35, 64, 0.07);
+    0 4px 8px rgba(35, 111, 115, 0.04),
+    0 8px 16px rgba(35, 111, 115, 0.07);
   transition: all 0.22s ease;
 }
 
 .evidence-file-row:hover {
   transform: translateY(-3px);
-  border-color: rgba(154, 54, 91, 0.4);
-  box-shadow: 0 12px 22px rgba(115, 35, 64, 0.12);
+  border-color: rgba(54, 150, 154, 0.4);
+  box-shadow: 0 12px 22px rgba(35, 111, 115, 0.12);
 }
 
 .evidence-file-info {
@@ -229,20 +229,20 @@
 
 .evidence-file-info svg {
   flex-shrink: 0;
-  color: #9a365b;
+  color: #36969a;
 }
 
 .evidence-file-info h4 {
   overflow-wrap: anywhere;
   margin: 0;
-  color: #5c3141;
+  color: #315b5c;
   font-size: 14px;
   font-weight: 700;
 }
 
 .evidence-file-info p {
   margin: 5px 0 0;
-  color: #9a8a90;
+  color: #8a9a95;
   font-size: 12px;
 }
 
@@ -258,17 +258,17 @@
 .evidence-tab select {
   min-height: 38px;
   padding: 8px 12px;
-  border: 1px solid #e3d7db;
+  border: 1px solid #d7e3dc;
   border-radius: 9px;
   outline: none;
   background: #fffefa;
-  color: #5c3141;
+  color: #315b5c;
   font-size: 13px;
 }
 
 .evidence-tab select:focus {
-  border-color: #9a365b;
-  box-shadow: 0 0 0 3px rgba(154, 54, 91, 0.12);
+  border-color: #36969a;
+  box-shadow: 0 0 0 3px rgba(54, 150, 154, 0.12);
 }
 
 /* Evidence table */
@@ -276,7 +276,7 @@
 .evidence-table-wrapper {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #e9dfe3;
+  border: 1px solid #e6e9df;
   border-radius: 15px;
 }
 
@@ -287,12 +287,12 @@
 }
 
 .evidence-tab thead {
-  background: linear-gradient(90deg, #f2e9ec, #f0e5e9);
+  background: linear-gradient(90deg, #eaf2e9, #e5f0ed);
 }
 
 .evidence-tab th {
   padding: 14px 16px;
-  color: #832849;
+  color: #287f83;
   font-size: 12px;
   font-weight: 750;
   white-space: nowrap;
@@ -300,8 +300,8 @@
 
 .evidence-tab td {
   padding: 14px 16px;
-  border-top: 1px solid #f0e8eb;
-  color: #6d525c;
+  border-top: 1px solid #edf0e8;
+  color: #526d6b;
   font-size: 13px;
 }
 
@@ -311,7 +311,7 @@
 }
 
 .evidence-tab tbody tr:hover {
-  background: #f6f0f2;
+  background: #f0f6f0;
 }
 
 /* Pagination */
@@ -326,7 +326,7 @@
 }
 
 .evidence-pagination span {
-  color: #948289;
+  color: #829494;
   font-size: 13px;
 }
 
@@ -334,10 +334,10 @@
 
 .evidence-notice {
   padding: 13px 16px;
-  border: 1px solid rgba(154, 54, 91, 0.2);
+  border: 1px solid rgba(54, 150, 154, 0.2);
   border-radius: 12px;
-  background: #f6edf0;
-  color: #832849;
+  background: #edf6ef;
+  color: #287f83;
   font-size: 13px;
 }
 
@@ -352,10 +352,10 @@
 
 .evidence-empty-state {
   padding: 35px 20px;
-  border: 1px dashed #decbd2;
+  border: 1px dashed #cbded4;
   border-radius: 15px;
   background: rgba(255, 254, 250, 0.7);
-  color: #948289;
+  color: #829494;
   text-align: center;
 }
 

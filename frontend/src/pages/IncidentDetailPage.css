@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  color: #4a2935;
+  color: #29494a;
   animation: incidentPageEnter 0.45s ease both;
 }
 
@@ -29,7 +29,7 @@
   align-items: center;
   gap: 8px;
   width: fit-content;
-  color: #835465;
+  color: #548083;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -37,7 +37,7 @@
 }
 
 .incident-back-link:hover {
-  color: #732340;
+  color: #236f73;
   transform: translateX(-3px);
 }
 
@@ -45,18 +45,18 @@
   position: relative;
   overflow: hidden;
   padding: 27px 29px;
-  border: 1px solid rgba(154, 54, 91, 0.2);
+  border: 1px solid rgba(54, 150, 154, 0.2);
   border-radius: 20px;
   background:
     radial-gradient(
       circle at 95% 5%,
-      rgba(154, 54, 91, 0.13),
+      rgba(54, 150, 154, 0.13),
       transparent 34%
     ),
     linear-gradient(135deg, #fffefa 0%, #f5f5eb 100%);
   box-shadow:
-    0 5px 10px rgba(91, 35, 56, 0.04),
-    0 16px 35px rgba(91, 35, 56, 0.08),
+    0 5px 10px rgba(35, 90, 91, 0.04),
+    0 16px 35px rgba(35, 90, 91, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
@@ -67,7 +67,7 @@
   left: 0;
   width: 5px;
   height: 100%;
-  background: linear-gradient(180deg, #9a365b, #732340);
+  background: linear-gradient(180deg, #36969a, #236f73);
   border-radius: 20px 0 0 20px;
 }
 
@@ -85,7 +85,7 @@
 .incident-hero-label {
   display: block;
   margin-bottom: 11px;
-  color: #835465;
+  color: #548083;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 2px;
@@ -100,7 +100,7 @@
 
 .incident-hero-title-row h1 {
   margin: 0;
-  color: #4f2434;
+  color: #244d4f;
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(21px, 2.5vw, 29px);
   font-weight: 500;
@@ -114,7 +114,7 @@
   gap: 12px;
   margin-top: 25px;
   padding-top: 20px;
-  border-top: 1px solid rgba(154, 54, 91, 0.17);
+  border-top: 1px solid rgba(54, 150, 154, 0.17);
 }
 
 .incident-meta-item {
@@ -125,16 +125,16 @@
   gap: 9px;
   min-width: 0;
   padding: 13px 15px;
-  border: 1px solid rgba(154, 54, 91, 0.12);
+  border: 1px solid rgba(54, 150, 154, 0.12);
   border-radius: 12px;
   background: rgba(255, 255, 250, 0.72);
   box-shadow:
-    0 3px 8px rgba(91, 35, 56, 0.035),
+    0 3px 8px rgba(35, 90, 91, 0.035),
     inset 0 1px 0 #ffffff;
 }
 
 .incident-meta-label {
-  color: #927882;
+  color: #789092;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -142,7 +142,7 @@
 
 .incident-meta-value {
   max-width: 100%;
-  color: #5d3141;
+  color: #315b5d;
   font-size: 12px;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -154,10 +154,10 @@
   gap: 7px;
   overflow-x: auto;
   padding: 7px;
-  border: 1px solid rgba(154, 54, 91, 0.15);
+  border: 1px solid rgba(54, 150, 154, 0.15);
   border-radius: 14px;
   background: rgba(255, 254, 250, 0.8);
-  box-shadow: 0 5px 15px rgba(91, 35, 56, 0.045);
+  box-shadow: 0 5px 15px rgba(35, 90, 91, 0.045);
   scrollbar-width: thin;
 }
 
@@ -168,7 +168,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #8a717a;
+  color: #71898a;
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
@@ -180,17 +180,17 @@
 }
 
 .incident-tab:hover {
-  background: #f5edf0;
-  color: #832849;
+  background: #edf5f1;
+  color: #287f83;
   transform: translateY(-1px);
 }
 
 .incident-tab.active {
-  border-color: rgba(154, 54, 91, 0.24);
-  background: linear-gradient(135deg, #9a365b, #832849);
+  border-color: rgba(54, 150, 154, 0.24);
+  background: linear-gradient(135deg, #36969a, #287f83);
   color: #ffffff;
   box-shadow:
-    0 4px 9px rgba(115, 35, 64, 0.2),
+    0 4px 9px rgba(35, 111, 115, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 

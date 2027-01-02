@@ -36,7 +36,7 @@ const Features = () => {
 
   return (
     <section
-      className="relative overflow-hidden px-4 sm:px-6 md:px-10 lg:px-16 xl:px-20 py-16 sm:py-20 lg:py-24 bg-[#FCE4EC] dark:bg-[#111827]"
+      className="relative overflow-hidden px-4 sm:px-6 md:px-10 lg:px-16 xl:px-20 py-16 sm:py-20 lg:py-24 bg-[#F8FAFA] dark:bg-[#111827]"
       id="features"
     >
       <div className="max-w-7xl mx-auto">

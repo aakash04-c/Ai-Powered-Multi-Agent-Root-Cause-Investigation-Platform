@@ -75,8 +75,8 @@ a {
 }
 
 ::selection {
-  background: #efdce3;
-  color: #2d2025;
+  background: #dce5ef;
+  color: #20262d;
 }
 
 :focus-visible {
