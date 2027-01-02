@@ -70,12 +70,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci --include=dev
+        run: npm install --include=dev
 
       - name: Run unit tests
         run: npm test
@@ -102,12 +102,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
-        run: npm ci --include=dev
+        run: npm install --include=dev
 
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
@@ -117,6 +117,8 @@ jobs:
 
       - name: Build project artifacts for Vercel
         run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          NPM_CONFIG_PRODUCTION: "false"
 
       - name: Deploy prebuilt artifacts to Vercel
         run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
