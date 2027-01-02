@@ -94,7 +94,7 @@ const EvidenceIntelligence = () => {
       id="how-it-works"
       className="relative w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16
       pt-8 sm:pt-10 lg:pt-6 pb-12 sm:pb-16
-      bg-[#F8FAFA] dark:bg-[#111827]
+      bg-[#FCE4EC] dark:bg-[#111827]
       overflow-hidden transition-colors duration-300"
     >
 

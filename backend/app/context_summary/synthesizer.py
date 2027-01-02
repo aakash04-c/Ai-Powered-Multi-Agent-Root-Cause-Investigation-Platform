@@ -20,9 +20,9 @@ from app.services.groq_client import (
     reload_env_if_changed,
 )
 
+_resolved_parents = Path(__file__).resolve().parents
 for _env_path in (
-    Path(__file__).resolve().parents[2] / ".env",
-    Path(__file__).resolve().parents[4] / ".env",
+    *(_resolved_parents[i] / ".env" for i in (2, 3, 4) if i < len(_resolved_parents)),
     None,
 ):
     load_dotenv(_env_path, override=True)
