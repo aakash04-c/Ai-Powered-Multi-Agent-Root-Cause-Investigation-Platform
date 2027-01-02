@@ -1,6 +1,6 @@
+
 name: CI
 
-# Runs on every push to main and on every pull request.
 on:
   push:
     branches: [main]
@@ -12,7 +12,6 @@ jobs:
     name: Backend tests (pytest)
     runs-on: ubuntu-latest
 
-    # A throwaway PostgreSQL database, created fresh for every run.
     services:
       postgres:
         image: postgres:16
@@ -31,7 +30,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:password@localhost:5432/ai_root_cause
       EMBEDDING_PROVIDER: mock
-      GROQ_API_KEY: dummy-key-for-ci   # fake on purpose: tests must not call the real Groq
+      GROQ_API_KEY: dummy-key-for-ci
 
     defaults:
       run:
@@ -50,7 +49,6 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run tests
-        # TODO: remove the --deselect lines once these 3 tests are fixed.
         run: >
           python -m pytest -q
           --deselect tests/test_state_persistence.py::TestGetStateEndpoint::test_state_thread_id_matches_convention
@@ -75,12 +73,17 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm install --include=dev
+        run: npm ci --include=dev
+
+      - name: Verify Vite installation
+        run: |
+          npm ls vite
+          npx vite --version
 
       - name: Run unit tests
         run: npm test
 
-      - name: Build
+      - name: Build frontend
         run: npm run build
 
   frontend-deploy:
@@ -94,8 +97,11 @@ jobs:
         working-directory: frontend
 
     env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID || secrets.VERCEL_USER_ID }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      NPM_CONFIG_PRODUCTION: "false"
+      NPM_CONFIG_INCLUDE: "dev"
 
     steps:
       - uses: actions/checkout@v4
@@ -107,18 +113,21 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install frontend dependencies
-        run: npm install --include=dev
+        run: npm ci --include=dev
+
+      - name: Verify Vite before deployment
+        run: |
+          npm ls vite
+          npx vite --version
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@69.12.0
 
-      - name: Pull Vercel environment info
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
-      - name: Build project artifacts for Vercel
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-        env:
-          NPM_CONFIG_PRODUCTION: "false"
+      - name: Build project artifacts
+        run: vercel build --prod --token="$VERCEL_TOKEN"
 
-      - name: Deploy prebuilt artifacts to Vercel
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy prebuilt artifacts
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
