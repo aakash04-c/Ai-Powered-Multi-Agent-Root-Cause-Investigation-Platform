@@ -4,7 +4,7 @@
   flex-direction: column;
   gap: 18px;
   width: 100%;
-  color: #29434a;
+  color: #4a2935;
 }
 
 .ir-header {
@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #368b89;
+  color: #8b3655;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.3px;
@@ -30,13 +30,13 @@
   margin: 0;
   font-size: 23px;
   font-weight: 800;
-  color: #25434a;
+  color: #4a2533;
 }
 
 .ir-header p {
   margin: 7px 0 0;
   font-size: 12px;
-  color: #829597;
+  color: #97828a;
 }
 
 .ir-completed {
@@ -60,9 +60,9 @@
 .ir-summary-card,
 .ir-section {
   background: rgba(255, 255, 255, 0.76);
-  border: 1px solid rgba(113, 157, 153, 0.18);
+  border: 1px solid rgba(157, 113, 129, 0.18);
   border-radius: 17px;
-  box-shadow: 0 7px 22px rgba(42, 75, 77, 0.045);
+  box-shadow: 0 7px 22px rgba(77, 42, 55, 0.045);
 }
 
 .ir-summary-card {
@@ -73,7 +73,7 @@
 .ir-summary-card > span {
   display: block;
   font-size: 11px;
-  color: #84989a;
+  color: #9a848c;
   font-weight: 600;
   margin-bottom: 10px;
 }
@@ -83,7 +83,7 @@
   align-items: center;
   gap: 7px;
   font-size: 21px;
-  color: #286c70;
+  color: #702842;
 }
 
 .ir-summary-card .ir-severity {
@@ -94,7 +94,7 @@
 .ir-progress-track {
   height: 6px;
   border-radius: 20px;
-  background: #e8eeee;
+  background: #eee8ea;
   overflow: hidden;
   margin-top: 12px;
 }
@@ -102,7 +102,7 @@
 .ir-progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #367f83, #80bdb0);
+  background: linear-gradient(90deg, #833652, #bd8096);
 }
 
 .ir-section {
@@ -124,8 +124,8 @@
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: #e9f3ef;
-  color: #39827f;
+  background: #f3e9ed;
+  color: #823954;
 }
 
 .ir-section-heading > div:last-child > span {
@@ -133,32 +133,32 @@
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #8a9d9e;
+  color: #9e8a91;
   margin-bottom: 4px;
 }
 
 .ir-section-heading h3 {
   margin: 0;
   font-size: 15px;
-  color: #29474c;
+  color: #4c2936;
   font-weight: 750;
 }
 
 .ir-root-cause {
-  background: linear-gradient(135deg, #f0f7f1, #ffffff);
-  border-color: #d8e9df;
+  background: linear-gradient(135deg, #f7f0f3, #ffffff);
+  border-color: #e9d8de;
 }
 
 .ir-root-cause h4 {
   margin: 17px 0 8px;
-  color: #286c70;
+  color: #702842;
   font-size: 17px;
   line-height: 1.5;
 }
 
 .ir-root-cause > p {
   margin: 0;
-  color: #708588;
+  color: #887079;
   font-size: 12px;
   line-height: 1.8;
 }
@@ -174,7 +174,7 @@
   background: transparent;
   cursor: pointer;
   text-align: left;
-  color: #43827f;
+  color: #82435a;
 }
 
 .ir-hypothesis-list,
@@ -190,9 +190,9 @@
 
 .ir-hypothesis {
   padding: 14px;
-  border: 1px solid #e7eeee;
+  border: 1px solid #eee7ea;
   border-radius: 13px;
-  background: #fcfdfc;
+  background: #fdfcfc;
 }
 
 .ir-hypothesis-top {
@@ -208,8 +208,8 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: 9px;
-  background: #e8f3ef;
-  color: #38827f;
+  background: #f3e8ec;
+  color: #823853;
   font-size: 11px;
   font-weight: 800;
 }
@@ -222,19 +222,19 @@
 .ir-hypothesis-info h4 {
   margin: 2px 0 5px;
   font-size: 13px;
-  color: #35545a;
+  color: #5a3543;
 }
 
 .ir-hypothesis-info p {
   margin: 0;
-  color: #819294;
+  color: #948188;
   font-size: 11px;
   line-height: 1.6;
 }
 
 .ir-hypothesis-top > strong {
   font-size: 14px;
-  color: #37827f;
+  color: #823753;
   white-space: nowrap;
 }
 
@@ -242,7 +242,7 @@
   display: inline-block;
   margin-top: 9px;
   font-size: 10px;
-  color: #6d9290;
+  color: #926d7b;
   font-weight: 700;
 }
 
@@ -251,9 +251,9 @@
   align-items: flex-start;
   gap: 11px;
   padding: 13px;
-  border: 1px solid #e8eeee;
+  border: 1px solid #eee8ea;
   border-radius: 12px;
-  color: #498481;
+  color: #84495f;
 }
 
 .ir-evidence-item > div {
@@ -264,12 +264,12 @@
 .ir-evidence-item strong {
   display: block;
   font-size: 12px;
-  color: #38565b;
+  color: #5b3845;
 }
 
 .ir-evidence-item p {
   margin: 5px 0 0;
-  color: #849596;
+  color: #96848b;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -283,8 +283,8 @@
 }
 
 .ir-supporting {
-  background: #e5f3eb;
-  color: #398266;
+  background: #f3e5ea;
+  color: #823954;
 }
 
 .ir-contradicting {
@@ -299,20 +299,20 @@
   gap: 12px;
   padding: 12px;
   border-radius: 11px;
-  background: #f8faf8;
-  border: 1px solid #edf0ed;
+  background: #faf8f9;
+  border: 1px solid #f0edee;
 }
 
 .ir-service-item > div {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #488481;
+  color: #84485e;
 }
 
 .ir-service-item strong {
   font-size: 12px;
-  color: #405d60;
+  color: #60404c;
 }
 
 .ir-service-item > span {
@@ -334,8 +334,8 @@
   height: 24px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: #e8f3ef;
-  color: #37817e;
+  background: #f3e8ec;
+  color: #813752;
   font-size: 10px;
   font-weight: 800;
 }
@@ -343,7 +343,7 @@
 .ir-recommendation p {
   margin: 3px 0 0;
   font-size: 12px;
-  color: #637d7f;
+  color: #7f636d;
   line-height: 1.6;
 }
 
@@ -351,18 +351,18 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #468780;
+  color: #87465e;
 }
 
 .ir-timeline-item span {
   flex: 1;
   font-size: 12px;
-  color: #536e70;
+  color: #70535e;
 }
 
 .ir-timeline-item strong {
   font-size: 10px;
-  color: #418568;
+  color: #85415a;
 }
 
 .ir-disclaimer {
@@ -371,8 +371,8 @@
   gap: 9px;
   padding: 12px;
   border-radius: 12px;
-  background: #f0f5f2;
-  color: #718b87;
+  background: #f5f0f2;
+  color: #8b717b;
   font-size: 10px;
   line-height: 1.6;
 }

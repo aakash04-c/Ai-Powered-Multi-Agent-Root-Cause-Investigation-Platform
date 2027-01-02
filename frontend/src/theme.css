@@ -3,20 +3,20 @@
   /* Page and surface colours */
   --rw-bg: #ffc0cb;
   --rw-surface: #ffe8f1;
-  --rw-surface-muted: #f3f4f2;
+  --rw-surface-muted: #f4f2f3;
 
   /* Borders */
   --rw-border: #e6e7e4;
   --rw-border-strong: #d2d5d0;
 
   /* Typography */
-  --rw-text: #353a40;
-  --rw-ink: #20262d;
+  --rw-text: #403539;
+  --rw-ink: #2d2025;
   --rw-muted: #777e85;
 
   /* Primary action */
-  --rw-accent: #263e5b;
-  --rw-accent-hover: #1d3048;
+  --rw-accent: #5b2639;
+  --rw-accent-hover: #481d2d;
   --rw-accent-contrast: #ffffff;
 
   /* Success */
@@ -82,6 +82,6 @@ button {
 }
 
 ::selection {
-  background: #dce5ef;
-  color: #20262d;
+  background: #efdce3;
+  color: #2d2025;
 }

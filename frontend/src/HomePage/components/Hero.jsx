@@ -5,7 +5,7 @@ const Hero = () => {
     const navigate = useNavigate();
 
     return (
-        <section className="relative isolate overflow-hidden px-4 sm:px-6 pt-12 sm:pt-16 pb-4 bg-[#F8FAFA] dark:bg-[#111827]">
+        <section className="relative isolate overflow-hidden px-4 sm:px-6 pt-12 sm:pt-16 pb-4 bg-[#FCE4EC] dark:bg-[#111827]">
 
             {/* Background Effects */}
             <div className="absolute inset-0 z-0 pointer-events-none">

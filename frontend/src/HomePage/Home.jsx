@@ -6,7 +6,7 @@ import Footer from "./components/Footer";
 
 const Home = () => {
   return (
-    <main className="bg-[#F8FAFA] min-h-screen dark:bg-[#111827] text-gray-900 dark:text-white transition-colors duration-300">
+    <main className="bg-[#FCE4EC] min-h-screen dark:bg-[#111827] text-gray-900 dark:text-white transition-colors duration-300">
       <Navbar />
       <Hero />
       <Features />

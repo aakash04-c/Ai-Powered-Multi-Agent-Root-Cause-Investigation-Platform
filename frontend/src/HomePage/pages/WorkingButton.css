@@ -3,12 +3,12 @@
 ========================================= */
 
 .working-page {
-  --working-bg: #f8f9fc;
+  --working-bg: #fcf8f9;
   --working-surface: #ffffff;
-  --working-soft: #f8f9fc;
-  --working-text: #17172e;
-  --working-muted: #64748b;
-  --working-border: #e2e8f0;
+  --working-soft: #fcf8f9;
+  --working-text: #2e171f;
+  --working-muted: #8b6472;
+  --working-border: #f0e2e7;
 
   background: var(--working-bg);
   color: var(--working-text);
@@ -23,12 +23,12 @@
 }
 
 .working-dark {
-  --working-bg: #101827;
-  --working-surface: #1b2738;
-  --working-soft: #243247;
-  --working-text: #f8fafc;
-  --working-muted: #a8b5c7;
-  --working-border: #344256;
+  --working-bg: #271018;
+  --working-surface: #381b26;
+  --working-soft: #472431;
+  --working-text: #fcf8f9;
+  --working-muted: #c7a8b3;
+  --working-border: #563440;
 
   color-scheme: dark;
 }
@@ -83,11 +83,11 @@
 .working-dark .bg-\[\#F0F8F7\],
 .working-dark .bg-\[\#EAF5F4\],
 .working-dark .bg-\[\#E4F3F2\] {
-  background-color: #193b3b !important;
+  background-color: #3b1925 !important;
 }
 
 .working-dark .border-\[\#D7ECEA\] {
-  border-color: #285657 !important;
+  border-color: #572839 !important;
 }
 
 .working-dark .bg-white {
@@ -106,23 +106,23 @@
 }
 
 .working-dark .bg-purple-200\/30 {
-  background-color: rgb(126 87 194 / 12%);
+  background-color: rgb(194, 87, 126, 12%);
 }
 
 .working-dark .border-purple-200 {
-  border-color: #51436f;
+  border-color: #6f4353;
 }
 
 .working-dark .text-purple-700 {
-  color: #c4b5fd;
+  color: #fdb5cf;
 }
 
 .working-dark .bg-emerald-50 {
-  background-color: #12372f;
+  background-color: #371220;
 }
 
 .working-dark .text-emerald-600 {
-  color: #6ee7b7;
+  color: #e76e9a;
 }
 
 .working-dark .bg-amber-50 {
@@ -150,7 +150,7 @@
   border-radius: 16px;
 
   background: rgb(255 255 255 / 7%);
-  color: #f8fafc;
+  color: #fcf8f9;
 
   transition:
     background-color 180ms ease,
@@ -166,7 +166,7 @@
 
 .architecture-node:hover {
   background: rgb(255 255 255 / 11%);
-  border-color: rgb(103 213 205 / 55%);
+  border-color: rgb(213, 103, 143, 55%);
 }
 
 .architecture-agent {
@@ -174,38 +174,38 @@
 }
 
 .architecture-agent-icon {
-  color: #67d5cd;
-  background: rgb(103 213 205 / 14%);
+  color: #d5678f;
+  background: rgb(213, 103, 143, 14%);
 }
 
 .architecture-accent {
-  color: #67d5cd;
+  color: #d5678f;
 }
 
 .architecture-muted {
-  color: #aeb9c9;
+  color: #c9aeb8;
 }
 
 .architecture-connector {
   width: 1px;
-  background: rgb(103 213 205 / 55%);
+  background: rgb(213, 103, 143, 55%);
 }
 
 .architecture-branch {
   width: calc(66.666% + 1.25rem);
   height: 1px;
 
-  background: rgb(103 213 205 / 55%);
+  background: rgb(213, 103, 143, 55%);
 }
 
 .architecture-node-result {
   background: #ffffff;
-  color: #17172e;
+  color: #2e171f;
   border-color: #ffffff;
 }
 
 .architecture-node-result:hover {
-  background: #f1f5f9;
+  background: #f9f1f4;
 }
 
 /* =========================================
