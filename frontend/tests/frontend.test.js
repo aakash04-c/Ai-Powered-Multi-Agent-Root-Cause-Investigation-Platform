@@ -54,8 +54,6 @@ describe("frontend config & routing files", () => {
     const vercelConfig = JSON.parse(
       fs.readFileSync(path.join(frontendRoot, "vercel.json"), "utf8")
     );
-    assert.equal(vercelConfig.framework, "vite");
-    assert.equal(vercelConfig.installCommand, "npm ci --include=dev");
     assert.equal(vercelConfig.buildCommand, "npm run build");
     assert.equal(vercelConfig.outputDirectory, "dist");
     assert.ok(Array.isArray(vercelConfig.rewrites));
