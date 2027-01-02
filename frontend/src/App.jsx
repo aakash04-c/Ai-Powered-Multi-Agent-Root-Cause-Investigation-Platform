@@ -12,6 +12,8 @@ import IncidentDetailPage from "./pages/IncidentDetailPage";
 import IncidentsListPage from "./pages/IncidentsListPage";
 import NewIncidentPage from "./pages/NewIncidentPage";
 import AIAssistant from "./pages/AIAssistant";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 
 function LegacyIncidentRedirect() {
   const { id } = useParams();
@@ -36,6 +38,9 @@ export default function App() {
 
         {/* Public Homepage */}
         <Route path="/" element={<Home />} />
+        {/* Authentication */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
 
         {/* Working / Product Explanation Page */}
         <Route path="/working" element={<WorkingButton />} />

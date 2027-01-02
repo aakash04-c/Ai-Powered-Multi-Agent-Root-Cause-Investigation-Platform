@@ -1,6 +1,6 @@
 
 import { useEffect, useState, useCallback } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, Link } from "react-router-dom";
 import {
   Activity,
   LayoutDashboard,
@@ -8,6 +8,9 @@ import {
   RefreshCw,
   ChevronRight,
   BrainCircuit,
+  Home,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 import { checkHealth } from "../api/client";
@@ -56,8 +59,13 @@ function BackendStatusIndicator() {
       className="layout-status-card"
     >
       <span
-        className={`layout-status-dot ${connected ? "connected" : loading ? "loading" : "disconnected"
-          }`}
+        className={`layout-status-dot ${
+          connected
+            ? "connected"
+            : loading
+              ? "loading"
+              : "disconnected"
+        }`}
       />
 
       <span className="layout-status-content">
@@ -82,6 +90,26 @@ function BackendStatusIndicator() {
 }
 
 export default function Layout() {
+  // Dark mode state
+  const [isDark, setIsDark] = useState(() => {
+    return localStorage.getItem("rootwave-theme") === "dark";
+  });
+
+  // Apply theme and save preference
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+
+    localStorage.setItem(
+      "rootwave-theme",
+      isDark ? "dark" : "light"
+    );
+  }, [isDark]);
+
+  // Toggle between dark and light mode
+  const toggleTheme = () => {
+    setIsDark((prev) => !prev);
+  };
+
   const navItems = [
     {
       label: "Dashboard",
@@ -131,7 +159,10 @@ export default function Layout() {
                 >
                   <Icon size={18} strokeWidth={1.9} />
                   <span>{item.label}</span>
-                  <ChevronRight className="rootwave-nav-arrow" size={15} />
+                  <ChevronRight
+                    className="rootwave-nav-arrow"
+                    size={15}
+                  />
                 </NavLink>
               );
             })}
@@ -145,6 +176,27 @@ export default function Layout() {
           </div>
 
           <BackendStatusIndicator />
+
+          {/* Dark / Light Mode Toggle */}
+          <button
+            type="button"
+            className="rootwave-theme-toggle"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+          >
+            {isDark ? (
+              <Sun size={17} />
+            ) : (
+              <Moon size={17} />
+            )}
+
+            <span>{isDark ? "Light Mode" : "Dark Mode"}</span>
+          </button>
+
+          <Link to="/" className="rootwave-home-link">
+            <Home size={17} strokeWidth={2} />
+            <span>Back to Home</span>
+          </Link>
 
           <div className="rootwave-sidebar-footer">
             <div className="rootwave-footer-brand">

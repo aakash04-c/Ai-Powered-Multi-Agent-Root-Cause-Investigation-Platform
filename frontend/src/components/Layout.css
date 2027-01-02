@@ -503,3 +503,110 @@
     font-size: 9px;
   }
 }
+
+/* BACK TO HOME BUTTON */
+
+.rootwave-home-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 14px;
+  margin-top: 18px;
+  border: 1px solid rgba(75, 150, 143, 0.22);
+  border-radius: 10px;
+  background: rgba(40, 127, 131, 0.07);
+  color: #287f83;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.25s ease;
+}
+
+.rootwave-home-link:hover {
+  background: #287f83;
+  color: #ffffff;
+  border-color: #287f83;
+  transform: translateX(3px);
+}
+
+.rootwave-home-link svg {
+  flex-shrink: 0;
+}
+
+.dark .rootwave-home-link {
+  background: rgba(40, 127, 131, 0.13);
+  color: #83c9c0;
+  border-color: rgba(131, 201, 192, 0.2);
+}
+
+.dark .rootwave-home-link:hover {
+  background: #287f83;
+  color: #ffffff;
+}
+
+/* =========================================
+   DARK / LIGHT MODE TOGGLE
+========================================= */
+
+.rootwave-theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 14px;
+  margin-top: 13px;
+
+  border: 1px solid rgba(54, 150, 154, 0.2);
+  border-radius: 10px;
+
+  background: linear-gradient(145deg, #ffffff, #edf7f4);
+  color: #287f83;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.rootwave-theme-toggle:hover {
+  background: #287f83;
+  color: #ffffff;
+  border-color: #287f83;
+  transform: translateX(3px);
+}
+
+.rootwave-theme-toggle svg {
+  flex-shrink: 0;
+}
+
+/* Dark mode toggle */
+
+.dark .rootwave-theme-toggle {
+  background: rgba(40, 127, 131, 0.13);
+  color: #83c9c0;
+  border-color: rgba(131, 201, 192, 0.2);
+}
+
+.dark .rootwave-theme-toggle:hover {
+  background: #287f83;
+  color: #ffffff;
+  border-color: #287f83;
+}
+
+/* Smooth theme transition */
+
+.rootwave-sidebar,
+.rootwave-main,
+.rootwave-topbar,
+.rootwave-main-content,
+.rootwave-theme-toggle,
+.rootwave-home-link {
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease;
+}
+

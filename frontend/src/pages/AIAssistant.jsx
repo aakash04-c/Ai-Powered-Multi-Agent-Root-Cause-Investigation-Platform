@@ -75,7 +75,11 @@ function classifyInvestigationOutcome(data) {
     data.contradiction_status || snap.contradiction_status || ""
   ).toUpperCase();
   const rawStatus = String(
-    data.workflow_status || data.status || data.state || data.workflow?.status || ""
+    data.workflow_status ||
+      data.status ||
+      data.state ||
+      data.workflow?.status ||
+      ""
   ).toUpperCase();
 
   const hasNonEmptyErrors =
@@ -146,6 +150,7 @@ function classifyInvestigationOutcome(data) {
 
 function getStatus(data) {
   const outcome = classifyInvestigationOutcome(data);
+
   if (outcome === "RUNNING") return "INVESTIGATING";
   if (outcome === "FAILED") return "FAILED";
   if (outcome === "PARTIAL") return "PARTIALLY COMPLETED";
@@ -166,14 +171,16 @@ function isTerminal(data) {
     return false;
   }
 
-  // Stop polling whenever the backend explicitly reports the run is not active,
-  // including paused-for-review, partial, failed, or no-run states.
   if (data.is_running === false) {
     return true;
   }
 
   const rawStatus = String(
-    data.workflow_status || data.status || data.state || data.workflow?.status || ""
+    data.workflow_status ||
+      data.status ||
+      data.state ||
+      data.workflow?.status ||
+      ""
   ).toLowerCase();
 
   return terminalStatuses.some((item) => rawStatus.includes(item));
@@ -218,6 +225,7 @@ export default function AIAssistant() {
   const [incidentId, setIncidentId] = useState(null);
   const [investigationState, setInvestigationState] = useState(null);
   const [uploadSummary, setUploadSummary] = useState(null);
+
   const submitSeqRef = useRef(0);
   const pollingRunIdRef = useRef(null);
 
@@ -295,6 +303,7 @@ export default function AIAssistant() {
 
     const currentSubmit = ++submitSeqRef.current;
     pollingRunIdRef.current = null;
+
     setLoading(true);
     setError("");
     setNotice("");
@@ -347,10 +356,13 @@ export default function AIAssistant() {
       setInvestigationState(startResult);
       setIncidentId(newIncidentId);
 
-      if (isTerminal(startResult) && getStatus(startResult) === "FAILED") {
+      if (
+        isTerminal(startResult) &&
+        getStatus(startResult) === "FAILED"
+      ) {
         setError(
           getBackendError(startResult) ||
-          "The investigation workflow failed."
+            "The investigation workflow failed."
         );
       } else {
         setNotice("Investigation request accepted by the backend.");
@@ -377,6 +389,7 @@ export default function AIAssistant() {
 
     const stopPolling = () => {
       active = false;
+
       if (timer !== null) {
         clearInterval(timer);
         timer = null;
@@ -395,10 +408,10 @@ export default function AIAssistant() {
 
         if (!active) return;
 
-        // Guard against stale responses from another incident or run.
         if (result?.incident_id && result.incident_id !== incidentId) {
           return;
         }
+
         if (
           currentRunId &&
           result?.is_running === true &&
@@ -419,29 +432,37 @@ export default function AIAssistant() {
               ? `Contradiction evaluation failed (${getBackendError(result) || "see details"}). Consolidated report is preserved below.`
               : ""
           );
+
           setNotice(
             "Investigation partially completed. Review available findings below."
           );
+
           stopPolling();
         } else if (outcome === "FAILED") {
           setError(
             getBackendError(result) ||
               "The backend investigation workflow failed."
           );
+
           setNotice("");
           stopPolling();
         } else if (outcome === "AWAITING_REVIEW") {
           setNotice(
             "Investigation workflow completed and is paused awaiting human review."
           );
+
           stopPolling();
         } else if (outcome === "COMPLETED") {
           setNotice("Investigation workflow finished.");
           stopPolling();
-        } else if (outcome === "NO_RUN" && result?.is_running === false) {
+        } else if (
+          outcome === "NO_RUN" &&
+          result?.is_running === false
+        ) {
           setNotice(
             "No completed investigation run state is available for this incident."
           );
+
           stopPolling();
         } else if (isTerminal(result)) {
           stopPolling();
@@ -449,6 +470,7 @@ export default function AIAssistant() {
           setNotice(
             "Status polling limit reached. The incident is still available for review."
           );
+
           stopPolling();
         }
       } catch (err) {
@@ -456,6 +478,7 @@ export default function AIAssistant() {
           setError(
             `Unable to refresh investigation status: ${err.message}`
           );
+
           stopPolling();
         }
       } finally {
@@ -492,6 +515,7 @@ export default function AIAssistant() {
 
   return (
     <div className="assistant-workspace">
+      {/* PAGE HEADING */}
       <div className="assistant-heading">
         <div>
           <div className="assistant-title-row">
@@ -511,7 +535,9 @@ export default function AIAssistant() {
         </div>
       </div>
 
+      {/* MAIN INVESTIGATION LAYOUT */}
       <div className="investigation-layout">
+        {/* INCIDENT FORM */}
         <div className="investigation-form-column">
           <form
             className="investigation-form"
@@ -521,6 +547,7 @@ export default function AIAssistant() {
               <div className="investigation-section-icon">
                 <AlertTriangle size={19} />
               </div>
+
               <div>
                 <h2>Incident Information</h2>
                 <p>Provide the basic details of the incident.</p>
@@ -531,6 +558,7 @@ export default function AIAssistant() {
               <label htmlFor="incident-title">
                 Incident Title <span>*</span>
               </label>
+
               <input
                 id="incident-title"
                 name="title"
@@ -546,6 +574,7 @@ export default function AIAssistant() {
               <label htmlFor="incident-description">
                 Incident Description <span>*</span>
               </label>
+
               <textarea
                 id="incident-description"
                 name="original_text"
@@ -563,8 +592,10 @@ export default function AIAssistant() {
                 <label htmlFor="affected-service">
                   Affected Service <span>*</span>
                 </label>
+
                 <div className="investigation-input-icon">
                   <Server size={17} />
+
                   <input
                     id="affected-service"
                     name="affected_service"
@@ -581,6 +612,7 @@ export default function AIAssistant() {
                 <label htmlFor="incident-severity">
                   Severity <span>*</span>
                 </label>
+
                 <select
                   id="incident-severity"
                   name="severity"
@@ -604,6 +636,7 @@ export default function AIAssistant() {
               <div className="investigation-section-icon">
                 <Clock3 size={19} />
               </div>
+
               <div>
                 <h2>Incident Timeline</h2>
                 <p>Define when the incident occurred.</p>
@@ -613,6 +646,7 @@ export default function AIAssistant() {
             <div className="investigation-fields-grid">
               <div className="investigation-field">
                 <label htmlFor="incident-start">Started At</label>
+
                 <input
                   id="incident-start"
                   type="datetime-local"
@@ -625,6 +659,7 @@ export default function AIAssistant() {
 
               <div className="investigation-field">
                 <label htmlFor="incident-end">Ended At</label>
+
                 <input
                   id="incident-end"
                   type="datetime-local"
@@ -642,6 +677,7 @@ export default function AIAssistant() {
               <div className="investigation-section-icon">
                 <ClipboardList size={19} />
               </div>
+
               <div>
                 <h2>Evidence & Logs</h2>
                 <p>Upload files to support the investigation.</p>
@@ -666,9 +702,11 @@ export default function AIAssistant() {
               </div>
 
               <h3>Upload investigation evidence</h3>
+
               <p>
                 Select files here or <span>browse files</span>
               </p>
+
               <small>
                 Supported formats: JSON, JSONL, CSV, TXT, LOG
               </small>
@@ -686,10 +724,12 @@ export default function AIAssistant() {
                     key={`${file.name}-${file.size}-${index}`}
                   >
                     <FileText size={18} />
+
                     <div className="evidence-file-info">
                       <strong>{file.name}</strong>
                       <span>{(file.size / 1024).toFixed(1)} KB</span>
                     </div>
+
                     <button
                       type="button"
                       onClick={() => removeFile(index)}
@@ -706,6 +746,7 @@ export default function AIAssistant() {
             {uploadSummary && (
               <div className="investigation-notice">
                 <Info size={17} />
+
                 <span>
                   Evidence upload: {uploadSummary.inserted_count ?? 0} inserted,
                   {" "}{uploadSummary.updated_count ?? 0} updated,
@@ -755,13 +796,17 @@ export default function AIAssistant() {
           </form>
         </div>
 
+        {/* RIGHT SIDE WORKSPACE */}
         <aside className="investigation-side-column">
+
+          {/* AI ENGINE CARD */}
           <div className="investigation-ai-card">
             <div className="investigation-ai-card-top">
               <span>
                 <Sparkles size={15} />
                 ROOTWAVE INTELLIGENCE
               </span>
+
               <span className="ai-ready-indicator">
                 {engineStatus}
               </span>
@@ -772,23 +817,37 @@ export default function AIAssistant() {
             </div>
 
             <h2>AI Investigation Engine</h2>
+
             <p>
               Analyze operational evidence, identify patterns
               and explore potential root causes.
             </p>
 
             <div className="investigation-capability">
-              <div><Activity size={17} /><span>Evidence Analysis</span></div>
-              <div><BrainCircuit size={17} /><span>Hypothesis Generation</span></div>
-              <div><ShieldCheck size={17} /><span>Root Cause Insights</span></div>
+              <div>
+                <Activity size={17} />
+                <span>Evidence Analysis</span>
+              </div>
+
+              <div>
+                <BrainCircuit size={17} />
+                <span>Hypothesis Generation</span>
+              </div>
+
+              <div>
+                <ShieldCheck size={17} />
+                <span>Root Cause Insights</span>
+              </div>
             </div>
           </div>
 
+          {/* INVESTIGATION PROGRESS CARD */}
           <div className="investigation-progress-card">
             <div className="investigation-progress-heading">
               <div className="investigation-section-icon">
                 <Activity size={18} />
               </div>
+
               <div>
                 <h3>Investigation Progress</h3>
                 <span>Workflow status</span>
@@ -801,7 +860,8 @@ export default function AIAssistant() {
                   <div className="investigation-empty-icon">
                     {isFailed || isPartial ? (
                       <AlertTriangle size={22} />
-                    ) : outcome === "COMPLETED" || outcome === "AWAITING_REVIEW" ? (
+                    ) : outcome === "COMPLETED" ||
+                      outcome === "AWAITING_REVIEW" ? (
                       <CheckCircle2 size={22} />
                     ) : outcome === "RUNNING" ? (
                       <LoaderCircle size={22} />
@@ -809,8 +869,10 @@ export default function AIAssistant() {
                       <Clock3 size={22} />
                     )}
                   </div>
+
                   <h4>{status}</h4>
                   <p>Incident ID: {incidentId}</p>
+
                   {backendError && <p>{backendError}</p>}
                 </>
               ) : (
@@ -818,7 +880,9 @@ export default function AIAssistant() {
                   <div className="investigation-empty-icon">
                     <Clock3 size={22} />
                   </div>
+
                   <h4>Awaiting Investigation</h4>
+
                   <p>
                     Investigation progress will appear here after
                     you start an investigation.
@@ -827,10 +891,70 @@ export default function AIAssistant() {
               )}
             </div>
           </div>
+
+          {/* NEW INVESTIGATION WORKFLOW CARD */}
+          <div className="investigation-workflow-card">
+            <div className="investigation-progress-heading">
+              <div className="investigation-section-icon">
+                <BrainCircuit size={18} />
+              </div>
+
+              <div>
+                <h3>Investigation Workflow</h3>
+                <span>How RootWave analyzes an incident</span>
+              </div>
+            </div>
+
+            <div className="investigation-workflow-list">
+              <div className="investigation-workflow-item">
+                <div className="workflow-step-icon">
+                  <ClipboardList size={16} />
+                </div>
+
+                <div>
+                  <h4>Incident Received</h4>
+                  <p>Incident details are collected.</p>
+                </div>
+              </div>
+
+              <div className="investigation-workflow-item">
+                <div className="workflow-step-icon">
+                  <Activity size={16} />
+                </div>
+
+                <div>
+                  <h4>Evidence Analysis</h4>
+                  <p>Logs and evidence are examined.</p>
+                </div>
+              </div>
+
+              <div className="investigation-workflow-item">
+                <div className="workflow-step-icon">
+                  <BrainCircuit size={16} />
+                </div>
+
+                <div>
+                  <h4>Hypothesis Generation</h4>
+                  <p>Potential root causes are explored.</p>
+                </div>
+              </div>
+
+              <div className="investigation-workflow-item">
+                <div className="workflow-step-icon">
+                  <ShieldCheck size={16} />
+                </div>
+
+                <div>
+                  <h4>Results Consolidation</h4>
+                  <p>Findings are organized for review.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </aside>
       </div>
 
-      {/* Investigation Report Preview */}
+      {/* INVESTIGATION REPORT */}
       <div className="investigation-results-card">
         <div className="investigation-progress-heading">
           <div className="investigation-results-title">
@@ -840,12 +964,13 @@ export default function AIAssistant() {
         </div>
 
         <div className="investigation-report-container">
-  <InvestigationReport
-    investigationState={investigationState}
-  />
-</div>
+          <InvestigationReport
+            investigationState={investigationState}
+          />
+        </div>
       </div>
 
+      {/* DISCLAIMER */}
       <p className="assistant-disclaimer">
         AI-generated investigation findings should be reviewed
         and verified before taking operational action.
