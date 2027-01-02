@@ -37,9 +37,11 @@ jobs:
         working-directory: backend
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
@@ -48,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run tests
+      - name: Run backend tests
         run: >
           python -m pytest -q
           --deselect tests/test_state_persistence.py::TestGetStateEndpoint::test_state_thread_id_matches_convention
@@ -64,9 +66,11 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
@@ -80,7 +84,7 @@ jobs:
           npm ls vite
           npx vite --version
 
-      - name: Run unit tests
+      - name: Run frontend tests
         run: npm test
 
       - name: Build frontend
@@ -104,18 +108,27 @@ jobs:
       NPM_CONFIG_INCLUDE: "dev"
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Verify Vercel credentials
+        run: |
+          test -n "$VERCEL_TOKEN" || (echo "VERCEL_TOKEN is missing" && exit 1)
+          test -n "$VERCEL_ORG_ID" || (echo "VERCEL_ORG_ID is missing" && exit 1)
+          test -n "$VERCEL_PROJECT_ID" || (echo "VERCEL_PROJECT_ID is missing" && exit 1)
+          echo "Vercel credentials are configured."
+
       - name: Install frontend dependencies
         run: npm ci --include=dev
 
-      - name: Verify Vite before deployment
+      - name: Verify Vite installation
         run: |
           npm ls vite
           npx vite --version
